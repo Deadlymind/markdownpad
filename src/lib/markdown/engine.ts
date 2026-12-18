@@ -1,0 +1,266 @@
+import createMarkdownIt from "markdown-it";
+import type { MarkdownIt, StateBlock, StateCore, StateInline, Token } from "markdown-it";
+import footnote from "markdown-it-footnote";
+import type { HLJSApi } from "highlight.js";
+
+export type Heading = { level: number; text: string; slug: string; line: number };
+
+export type RenderOptions = {
+  math: boolean;
+  mermaid: boolean;
+  /** Not read by the renderer. Callers that memoise results change it when the highlighter has loaded. */
+  revision?: number;
+};
+
+export type RenderResult = {
+  /** Unsanitised HTML. It must go through `sanitizeHtml` before it touches the page. */
+  html: string;
+  headings: Heading[];
+  /** True when a code block asked for a language and the highlighter has not loaded yet. */
+  needsHighlighter: boolean;
+};
+
+type Env = { headings: Heading[]; options: RenderOptions; needsHighlighter: boolean };
+
+// --- Syntax highlighting (loaded on demand) -------------------------------------------------
+
+let hljs: HLJSApi | null = null;
+let hljsLoading: Promise<void> | null = null;
+
+/** Loads highlight.js with its common languages. Resolves once code can be highlighted. */
+export function loadHighlighter(): Promise<void> {
+  hljsLoading ??= import("highlight.js/lib/common").then((mod) => {
+    hljs = mod.default;
+  });
+  return hljsLoading;
+}
+
+const LANGUAGE_ALIASES: Record<string, string> = { sh: "bash", shell: "bash", zsh: "bash", yml: "yaml", "c++": "cpp", "c#": "csharp", text: "plaintext", txt: "plaintext" };
+
+// --- Helpers --------------------------------------------------------------------------------
+
+/** GitHub-style heading anchors: lower case, punctuation removed, spaces to hyphens. */
+export function slugify(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function uniqueSlug(base: string, seen: Map<string, number>): string {
+  const key = base || "section";
+  const count = seen.get(key) ?? 0;
+  seen.set(key, count + 1);
+  return count === 0 ? key : `${key}-${count}`;
+}
+
+function inlineText(token: Token | undefined): string {
+  if (!token?.children) return token?.content ?? "";
+  let text = "";
+  for (const child of token.children) {
+    if (child.type === "text" || child.type === "code_inline" || child.type === "math_inline") text += child.content;
+    else if (child.type === "softbreak" || child.type === "hardbreak") text += " ";
+    else if (child.type === "image") text += child.content;
+  }
+  return text.trim();
+}
+
+// --- Maths: $inline$ and $$block$$ ----------------------------------------------------------
+
+function isSpace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d;
+}
+
+/**
+ * `$x^2$`. The opening dollar must be followed by a non-space and the closing one must follow a
+ * non-space and not be followed by a digit, so prices like "$5 and $10" stay as text.
+ */
+function mathInline(state: StateInline, silent: boolean): boolean {
+  const { src, pos, posMax } = state;
+  if (src.charCodeAt(pos) !== 0x24) return false;
+  const first = src.charCodeAt(pos + 1);
+  if (pos + 1 >= posMax || isSpace(first) || first === 0x24) return false;
+  let end = -1;
+  for (let i = pos + 1; i < posMax; i++) {
+    const code = src.charCodeAt(i);
+    if (code === 0x5c) {
+      i++;
+      continue;
+    }
+    if (code !== 0x24) continue;
+    const before = src.charCodeAt(i - 1);
+    const after = i + 1 < posMax ? src.charCodeAt(i + 1) : -1;
+    if (!isSpace(before) && !(after >= 0x30 && after <= 0x39)) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return false;
+  if (!silent) {
+    const token = state.push("math_inline", "span", 0);
+    token.markup = "$";
+    token.content = src.slice(pos + 1, end);
+  }
+  state.pos = end + 1;
+  return true;
+}
+
+function mathBlock(state: StateBlock, startLine: number, endLine: number, silent: boolean): boolean {
+  let pos = state.bMarks[startLine] + state.tShift[startLine];
+  let max = state.eMarks[startLine];
+  if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+  if (pos + 2 > max || state.src.charCodeAt(pos) !== 0x24 || state.src.charCodeAt(pos + 1) !== 0x24) return false;
+
+  const firstLine = state.src.slice(pos + 2, max);
+  const lines: string[] = [];
+  let next = startLine;
+  let found = false;
+  if (firstLine.trim().endsWith("$$")) {
+    lines.push(firstLine.trim().slice(0, -2));
+    found = true;
+  } else {
+    lines.push(firstLine);
+    for (next = startLine + 1; next < endLine; next++) {
+      pos = state.bMarks[next] + state.tShift[next];
+      max = state.eMarks[next];
+      if (pos < max && state.sCount[next] < state.blkIndent) break;
+      const line = state.src.slice(pos, max);
+      if (line.trim().endsWith("$$")) {
+        lines.push(line.trim().slice(0, -2));
+        found = true;
+        break;
+      }
+      lines.push(line);
+    }
+  }
+  if (!found) return false;
+  if (silent) return true;
+
+  const token = state.push("math_block", "div", 0);
+  token.block = true;
+  token.markup = "$$";
+  token.content = lines.join("\n").trim();
+  token.map = [startLine, next + 1];
+  state.line = next + 1;
+  return true;
+}
+
+// --- Source lines, heading anchors and task lists -------------------------------------------
+
+function annotate(state: StateCore): void {
+  const env = state.env as Env;
+  const tokens = state.tokens;
+  const seen = new Map<string, number>();
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+
+    // Every block remembers the source line it came from; scroll sync is built on this.
+    if (token.map && token.nesting >= 0 && token.type !== "inline") {
+      token.attrSet("data-line", String(token.map[0]));
+    }
+
+    if (token.type === "heading_open") {
+      const text = inlineText(tokens[i + 1]);
+      const slug = uniqueSlug(slugify(text), seen);
+      token.attrSet("id", slug);
+      env.headings.push({ level: Number(token.tag.slice(1)), text, slug, line: token.map?.[0] ?? 0 });
+    }
+
+    if (token.type === "inline" && tokens[i - 1]?.type === "paragraph_open" && tokens[i - 2]?.type === "list_item_open") {
+      const first = token.children?.[0];
+      const match = first?.type === "text" ? /^\[([ xX])\](?:\s+|$)/.exec(first.content) : null;
+      if (first && match && token.children) {
+        const checked = match[1] !== " ";
+        first.content = first.content.slice(match[0].length);
+        const box = new state.Token("html_inline", "", 0);
+        box.content = `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}> `;
+        token.children.unshift(box);
+        const item = tokens[i - 2];
+        item.attrJoin("class", "task-list-item");
+        for (let j = i - 3; j >= 0; j--) {
+          const candidate = tokens[j];
+          if (candidate.level === item.level - 1 && (candidate.type === "bullet_list_open" || candidate.type === "ordered_list_open")) {
+            if (!String(candidate.attrGet("class") ?? "").includes("contains-task-list")) candidate.attrJoin("class", "contains-task-list");
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+// --- The parser -----------------------------------------------------------------------------
+
+function build(math: boolean): MarkdownIt {
+  const md = createMarkdownIt({ html: true, linkify: true, breaks: false, typographer: false });
+  md.use(footnote);
+  // markdown-it refuses every data: link except a few image types. SVG and AVIF images are added
+  // here: an image element never runs scripts, and exported Markdown embeds pictures this way.
+  md.validateLink = (url) => {
+    const link = url.trim().toLowerCase();
+    return /^(?:vbscript|javascript|file|data):/.test(link) ? /^data:image\/(?:gif|png|jpeg|webp|avif|bmp|svg\+xml)[;,]/.test(link) : true;
+  };
+  const escape = md.utils.escapeHtml;
+  const lineAttr = (token: Token) => (token.map ? ` data-line="${token.map[0]}"` : "");
+
+  if (math) {
+    md.inline.ruler.after("escape", "math_inline", mathInline);
+    md.block.ruler.after("blockquote", "math_block", mathBlock, { alt: ["paragraph", "reference", "blockquote", "list"] });
+  }
+  // The source of a formula or diagram is carried as the text of its placeholder element, not in
+  // an attribute: the sanitiser drops attributes whose value contains sequences such as `-->`,
+  // which is an ordinary arrow in a diagram.
+  md.renderer.rules.math_inline = (tokens, idx) => `<span class="md-math">${escape(tokens[idx].content)}</span>`;
+  md.renderer.rules.math_block = (tokens, idx) => `<div class="md-math md-math-block"${lineAttr(tokens[idx])}>${escape(tokens[idx].content)}</div>\n`;
+
+  md.renderer.rules.fence = (tokens, idx, _options, rawEnv) => {
+    const env = rawEnv as Env;
+    const token = tokens[idx];
+    const info = token.info.trim().split(/\s+/)[0].toLowerCase();
+    const lang = /^[a-z0-9+#.-]{1,30}$/.test(info) ? info : "";
+    const code = token.content;
+
+    if (lang === "mermaid" && env.options.mermaid) {
+      return `<div class="md-mermaid"${lineAttr(token)}><pre><code>${escape(code)}</code></pre></div>\n`;
+    }
+    if (lang === "math" && env.options.math) {
+      return `<div class="md-math md-math-block"${lineAttr(token)}>${escape(code.trim())}</div>\n`;
+    }
+
+    let body = escape(code);
+    let cls = "";
+    if (lang) {
+      cls = `language-${lang}`;
+      const name = LANGUAGE_ALIASES[lang] ?? lang;
+      if (!hljs) env.needsHighlighter = true;
+      else if (hljs.getLanguage(name)) {
+        try {
+          body = hljs.highlight(code, { language: name, ignoreIllegals: true }).value;
+          cls += " hljs";
+        } catch {
+          // Fall back to plain escaped code.
+        }
+      }
+    }
+    const langAttr = lang ? ` data-lang="${lang}"` : "";
+    return `<pre${lineAttr(token)}${langAttr}><code${cls ? ` class="${cls}"` : ""}>${body}</code></pre>\n`;
+  };
+
+  md.core.ruler.push("markdownpad_annotate", annotate);
+  return md;
+}
+
+const parsers = new Map<boolean, MarkdownIt>();
+
+export function renderMarkdown(source: string, options: RenderOptions): RenderResult {
+  let md = parsers.get(options.math);
+  if (!md) {
+    md = build(options.math);
+    parsers.set(options.math, md);
+  }
+  const env: Env = { headings: [], options, needsHighlighter: false };
+  const html = md.render(source, env);
+  return { html, headings: env.headings, needsHighlighter: env.needsHighlighter };
+}

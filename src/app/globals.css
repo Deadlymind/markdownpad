@@ -1,26 +1,262 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-newsreader), Georgia, serif;
+  --font-editor: var(--font-jetbrains), var(--font-geist-mono), ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-paper: var(--paper);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Legal-pad yellow on warm paper, with ink-black text. */
+  --background: oklch(0.993 0.004 95);
+  --foreground: oklch(0.21 0.012 85);
+  --paper: oklch(0.975 0.018 96);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.012 85);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.012 85);
+  --primary: oklch(0.24 0.014 85);
+  --primary-foreground: oklch(0.985 0.006 95);
+  --brand: oklch(0.87 0.17 93);
+  --brand-foreground: oklch(0.23 0.03 85);
+  --brand-soft: oklch(0.962 0.06 98);
+  --brand-ink: oklch(0.5 0.105 80);
+  --secondary: oklch(0.962 0.008 95);
+  --secondary-foreground: oklch(0.24 0.014 85);
+  --muted: oklch(0.962 0.008 95);
+  --muted-foreground: oklch(0.5 0.014 85);
+  --accent: oklch(0.955 0.012 95);
+  --accent-foreground: oklch(0.24 0.014 85);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.905 0.01 95);
+  --input: oklch(0.905 0.01 95);
+  --ring: oklch(0.7 0.1 90);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.978 0.008 95);
+  --sidebar-foreground: oklch(0.21 0.012 85);
+  --sidebar-primary: oklch(0.24 0.014 85);
+  --sidebar-primary-foreground: oklch(0.985 0.006 95);
+  --sidebar-accent: oklch(0.94 0.014 95);
+  --sidebar-accent-foreground: oklch(0.24 0.014 85);
+  --sidebar-border: oklch(0.905 0.01 95);
+  --sidebar-ring: oklch(0.7 0.1 90);
+  --find-match: oklch(0.9 0.14 96);
+  --find-active: oklch(0.8 0.17 62);
+}
+
+.dark {
+  --background: oklch(0.172 0.006 85);
+  --foreground: oklch(0.95 0.008 95);
+  --paper: oklch(0.205 0.008 88);
+  --card: oklch(0.215 0.007 85);
+  --card-foreground: oklch(0.95 0.008 95);
+  --popover: oklch(0.225 0.007 85);
+  --popover-foreground: oklch(0.95 0.008 95);
+  --primary: oklch(0.93 0.01 95);
+  --primary-foreground: oklch(0.21 0.012 85);
+  --brand: oklch(0.86 0.165 93);
+  --brand-foreground: oklch(0.2 0.03 85);
+  --brand-soft: oklch(0.3 0.055 92);
+  --brand-ink: oklch(0.86 0.14 93);
+  --secondary: oklch(0.265 0.008 85);
+  --secondary-foreground: oklch(0.95 0.008 95);
+  --muted: oklch(0.255 0.008 85);
+  --muted-foreground: oklch(0.71 0.012 90);
+  --accent: oklch(0.275 0.01 85);
+  --accent-foreground: oklch(0.95 0.008 95);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.6 0.09 90);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.195 0.006 85);
+  --sidebar-foreground: oklch(0.95 0.008 95);
+  --sidebar-primary: oklch(0.86 0.165 93);
+  --sidebar-primary-foreground: oklch(0.2 0.03 85);
+  --sidebar-accent: oklch(0.275 0.01 85);
+  --sidebar-accent-foreground: oklch(0.95 0.008 95);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.6 0.09 90);
+  --find-match: oklch(0.5 0.1 92);
+  --find-active: oklch(0.62 0.16 58);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-newsreader), Georgia, serif;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--brand) 55%, transparent);
   }
 }
 
-body {
-  background: var(--background);
+@layer utilities {
+  /* Ruled lines of a legal pad, used behind the landing page hero. */
+  .bg-ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 31px,
+      color-mix(in oklch, var(--foreground) 7%, transparent) 31px 32px
+    );
+  }
+  /* A swipe of highlighter behind a word. */
+  .highlighter {
+    background-image: linear-gradient(
+      to top,
+      transparent 8%,
+      color-mix(in oklch, var(--brand) 80%, transparent) 8% 46%,
+      transparent 46%
+    );
+    padding-inline: 0.12em;
+    margin-inline: -0.12em;
+    border-radius: 0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  /* On a dark page a full swipe would sit behind light text, so it becomes an underline. */
+  .dark .highlighter {
+    background-image: linear-gradient(
+      to top,
+      transparent 3%,
+      color-mix(in oklch, var(--brand) 85%, transparent) 3% 13%,
+      transparent 13%
+    );
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+}
+
+/*
+ * The source editor is a textarea with a mirror element behind it. The mirror holds the same
+ * text in the same font and wraps it the same way, which is how search matches are highlighted
+ * and how the editor knows where each line sits for scroll sync. The two must share every
+ * property that affects layout, so those live in this one rule.
+ */
+.editor-text {
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  padding: 20px max(20px, calc((100% - var(--editor-measure, 100%)) / 2)) 45vh;
+  font-family: var(--font-jetbrains), var(--font-geist-mono), ui-monospace, Menlo, Consolas, monospace;
+  font-size: var(--editor-font-size, 14px);
+  line-height: 1.7;
+  font-variant-ligatures: none;
+  font-kerning: none;
+  letter-spacing: 0;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-align: left;
+}
+textarea.editor-text {
+  display: block;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  outline: none;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  background: transparent;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  caret-color: var(--brand-ink);
+  scrollbar-gutter: stable;
+}
+textarea.editor-text::placeholder {
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+.editor-mirror {
+  position: relative;
+  color: transparent;
+  user-select: none;
+  will-change: transform;
+}
+.editor-mirror mark {
+  color: transparent;
+  background: var(--find-match);
+  border-radius: 2px;
+}
+.editor-mirror mark.active {
+  background: var(--find-active);
+  outline: 1.5px solid var(--find-active);
+}
+
+/* KaTeX sizes its output at 1.21em, which is too large next to body text here. */
+.md-body .katex {
+  font-size: 1.1em;
 }

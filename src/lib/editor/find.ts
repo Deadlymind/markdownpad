@@ -1,0 +1,49 @@
+export type FindOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
+export type Match = { from: number; to: number };
+export type FindResult = { matches: Match[]; error: string | null; truncated: boolean };
+
+export const MAX_MATCHES = 5000;
+const EMPTY: FindResult = { matches: [], error: null, truncated: false };
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function buildPattern(query: string, options: FindOptions): RegExp {
+  let source = options.regex ? query : escapeRegExp(query);
+  if (options.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
+  return new RegExp(source, `gmu${options.caseSensitive ? "" : "i"}`);
+}
+
+export function findMatches(text: string, query: string, options: FindOptions): FindResult {
+  if (!query) return EMPTY;
+  let pattern: RegExp;
+  try {
+    pattern = buildPattern(query, options);
+  } catch (error) {
+    return { matches: [], error: error instanceof Error ? error.message.replace(/^Invalid regular expression: /, "") : "Invalid pattern", truncated: false };
+  }
+  const matches: Match[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match[0].length === 0) {
+      pattern.lastIndex++;
+      continue;
+    }
+    matches.push({ from: match.index, to: match.index + match[0].length });
+    if (matches.length >= MAX_MATCHES) return { matches, error: null, truncated: true };
+  }
+  return { matches, error: null, truncated: false };
+}
+
+/** The text that replaces one match. In regex mode `$1`, `$&` and friends are expanded. */
+export function replacementFor(text: string, match: Match, query: string, replacement: string, options: FindOptions): string {
+  if (!options.regex) return replacement;
+  const pattern = new RegExp(buildPattern(query, options).source, `mu${options.caseSensitive ? "" : "i"}`);
+  return text.slice(match.from, match.to).replace(pattern, replacement);
+}
+
+export function replaceAll(text: string, query: string, replacement: string, options: FindOptions): string {
+  const pattern = buildPattern(query, options);
+  return options.regex ? text.replace(pattern, replacement) : text.replace(pattern, () => replacement);
+}
