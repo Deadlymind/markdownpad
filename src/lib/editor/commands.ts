@@ -138,7 +138,8 @@ export function insertLink(state: EditorState): Edit {
   const { value, start, end } = state;
   const selected = value.slice(start, end);
   if (/^(?:https?:\/\/|www\.)\S+$/i.test(selected)) {
-    const insert = `[](${selected})`;
+    // www.example.com without a scheme would be a link relative to the page.
+    const insert = `[](${/^www\./i.test(selected) ? `https://${selected}` : selected})`;
     return { from: start, to: end, insert, selStart: start + 1, selEnd: start + 1 };
   }
   if (selected) {

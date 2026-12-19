@@ -10,7 +10,8 @@ const DEFINITION_RE = /^([ ]{0,3}\[[^\]\n]+\]:[ \t]*)<?attachment:([a-z0-9-]+)>?
 /** An image data URL used as the source of an inline image or in a reference definition. */
 const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+)/gim;
 
-const INTERNAL_ATTRIBUTES = ["data-line", "data-rendered", "data-attachment", "data-lang"];
+// data-rendered stays: the stylesheet greys out and shrinks any formula without it.
+const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

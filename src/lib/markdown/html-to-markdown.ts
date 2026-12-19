@@ -60,6 +60,15 @@ export async function htmlToMarkdown(html: string): Promise<string> {
   for (const b of parsed.querySelectorAll<HTMLElement>("b[style*='font-weight:normal'], b[style*='font-weight: normal']")) {
     b.replaceWith(...b.childNodes);
   }
+  // Tables copied from Excel, Sheets and Word have no header row markup, and the converter only turns a
+  // table into Markdown when it has one: treat the first row as the header.
+  for (const table of parsed.querySelectorAll("table")) {
+    const first = table.rows[0];
+    if (!first || first.parentElement?.nodeName === "THEAD") continue;
+    const head = parsed.createElement("thead");
+    head.append(first);
+    table.prepend(head);
+  }
   return td
     .turndown(parsed.body)
     .replace(/\n{3,}/g, "\n\n")

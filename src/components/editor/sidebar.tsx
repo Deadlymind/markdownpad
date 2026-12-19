@@ -100,6 +100,8 @@ export function Sidebar(props: Props) {
 
   const commitRename = (id: string, value: string) => {
     setRenaming(null);
+    // Leaving the field without a change must not freeze a title that follows the first heading.
+    if (docs.find((d) => d.id === id)?.title === value.trim()) return;
     props.onRename(id, value);
   };
 

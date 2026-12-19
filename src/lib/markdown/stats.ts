@@ -38,8 +38,9 @@ export function computeStats(source: string): TextStats {
   const words = countWords(plain);
   return {
     words,
-    characters: source.length,
-    charactersNoSpaces: source.replace(/\s/g, "").length,
+    // Counted by character, not by UTF-16 unit: an emoji is one, not two.
+    characters: Array.from(source).length,
+    charactersNoSpaces: Array.from(source.replace(/\s/g, "")).length,
     lines: source.length === 0 ? 0 : source.split("\n").length,
     readingMinutes: words === 0 ? 0 : Math.max(1, Math.round(words / WORDS_PER_MINUTE)),
   };

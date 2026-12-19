@@ -30,6 +30,10 @@ function configure() {
       const kept = data.attrValue.split(/\s+/).filter((name) => CLASS_ALLOWED.test(name));
       if (kept.length > 0) data.attrValue = kept.join(" ");
       else data.keepAttr = false;
+    } else if (data.attrName === "id" && /^H[1-6]$/.test(node.nodeName)) {
+      // The sanitiser drops an id that is also the name of a document property (title, links, images,
+      // forms, location...), which left the contents list and the outline with dead links for such headings.
+      data.forceKeepAttr = true;
     }
   });
 

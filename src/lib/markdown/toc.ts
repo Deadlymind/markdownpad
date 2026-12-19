@@ -5,7 +5,9 @@ export const TOC_END = "<!-- /toc -->";
 const TOC_BLOCK = /<!-- toc -->[\s\S]*?<!-- \/toc -->/;
 
 function escapeLabel(text: string): string {
-  return text.replace(/([\\[\]])/g, "\\$1");
+  // Heading text is plain text here. Left as it is, a heading such as "The <script> tag" put a raw tag into
+  // the list and the rest of the document vanished from the preview and the exports.
+  return text.replace(/[\\[\]<>*_`~$&]/g, "\\$&");
 }
 
 /**

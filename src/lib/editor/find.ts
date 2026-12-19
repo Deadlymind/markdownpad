@@ -39,8 +39,12 @@ export function findMatches(text: string, query: string, options: FindOptions): 
 /** The text that replaces one match. In regex mode `$1`, `$&` and friends are expanded. */
 export function replacementFor(text: string, match: Match, query: string, replacement: string, options: FindOptions): string {
   if (!options.regex) return replacement;
-  const pattern = new RegExp(buildPattern(query, options).source, `mu${options.caseSensitive ? "" : "i"}`);
-  return text.slice(match.from, match.to).replace(pattern, replacement);
+  // Run the pattern on the whole text at the match position, so that lookbehind and lookahead still see
+  // their surroundings, then cut the new text out.
+  const pattern = new RegExp(buildPattern(query, options).source, `myu${options.caseSensitive ? "" : "i"}`);
+  pattern.lastIndex = match.from;
+  const out = text.replace(pattern, replacement);
+  return out.slice(match.from, out.length - (text.length - match.to));
 }
 
 export function replaceAll(text: string, query: string, replacement: string, options: FindOptions): string {

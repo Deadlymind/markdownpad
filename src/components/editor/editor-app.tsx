@@ -282,7 +282,12 @@ export function EditorApp() {
     if (!editor || !match) return;
     const text = replacementFor(content, match, find.query, find.replacement, find.options);
     editor.apply({ from: match.from, to: match.to, insert: text, selStart: match.from + text.length, selEnd: match.from + text.length }, { keepFocus: true });
-    setFind((previous) => ({ ...previous, active: activeMatch, revealToken: previous.revealToken + 1 }));
+    // Go on to the first match after the new text. Staying on the same index replaced the replacement
+    // again whenever it contained the search text (cat -> cats -> catss).
+    const after = match.from + text.length;
+    const updated = content.slice(0, match.from) + text + content.slice(match.to);
+    const next = findMatches(updated, find.query, find.options).matches.findIndex((m) => m.from >= after);
+    setFind((previous) => ({ ...previous, active: next === -1 ? 0 : next, revealToken: previous.revealToken + 1 }));
   };
 
   const replaceEverything = () => {
@@ -318,7 +323,8 @@ export function EditorApp() {
       event.preventDefault();
       void store.flush();
       toast.success("Saved in this browser", { description: "Changes are saved automatically. Use Export to download a file.", id: "saved" });
-    } else if (event.altKey && !mod && !event.shiftKey && /^Digit[1-4]$/.test(event.code)) {
+    } else if (event.altKey && !mod && !event.shiftKey && /^Digit[1-4]$/.test(event.code) && !/Mac|iPhone|iPad/.test(navigator.platform)) {
+      // Not on a Mac: there Option+digit types a character (# on a UK keyboard, | @ # on a Spanish one).
       event.preventDefault();
       setViewMode((["editor", "split", "preview", "focus"] as const)[Number(event.code.slice(5)) - 1]);
     } else if (event.key === "Escape" && focusMode && !find.open && !event.defaultPrevented) {
