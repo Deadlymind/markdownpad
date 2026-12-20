@@ -53,7 +53,9 @@ export function hasRichFormatting(html: string): boolean {
 export async function htmlToMarkdown(html: string): Promise<string> {
   const td = await load();
   // Word and Google Docs wrap the real content in comment markers.
-  const fragment = /<!--StartFragment-->([\s\S]*?)<!--EndFragment-->/.exec(html)?.[1] ?? html;
+  let fragment = /<!--StartFragment-->([\s\S]*?)<!--EndFragment-->/.exec(html)?.[1] ?? html;
+  // Excel puts the markers inside its <table>, so the fragment is bare rows, which a parser drops.
+  if (/^\s*<(?:col|colgroup|thead|tbody|tr)\b/i.test(fragment)) fragment = `<table>${fragment}</table>`;
   const parsed = new DOMParser().parseFromString(fragment, "text/html");
   // Google Docs marks bold with a wrapper that has font-weight: normal; unwrap it so the whole
   // paste does not turn bold.
@@ -68,6 +70,10 @@ export async function htmlToMarkdown(html: string): Promise<string> {
     const head = parsed.createElement("thead");
     head.append(first);
     table.prepend(head);
+  }
+  // A Markdown table cell is one line: Word and Google Docs wrap every cell in <p>, and cells can hold line breaks.
+  for (const cell of Array.from(parsed.querySelectorAll("td, th"))) {
+    for (const block of Array.from(cell.querySelectorAll("p, div, br"))) block.replaceWith(...Array.from(block.childNodes), " ");
   }
   return td
     .turndown(parsed.body)

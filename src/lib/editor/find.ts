@@ -27,7 +27,9 @@ export function findMatches(text: string, query: string, options: FindOptions): 
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
     if (match[0].length === 0) {
-      pattern.lastIndex++;
+      // With the u flag an index inside a surrogate pair is moved back to its start, so +1 before an
+      // emoji found the same empty match for ever. Step over the whole character.
+      pattern.lastIndex += (text.codePointAt(pattern.lastIndex) ?? 0) > 0xffff ? 2 : 1;
       continue;
     }
     matches.push({ from: match.index, to: match.index + match[0].length });
@@ -49,5 +51,19 @@ export function replacementFor(text: string, match: Match, query: string, replac
 
 export function replaceAll(text: string, query: string, replacement: string, options: FindOptions): string {
   const pattern = buildPattern(query, options);
-  return options.regex ? text.replace(pattern, replacement) : text.replace(pattern, () => replacement);
+  if (!options.regex) return text.replace(pattern, () => replacement);
+  // Empty matches are not highlighted or counted, so they are not replaced either.
+  let empty = false;
+  text.replace(pattern, (found) => {
+    if (found.length === 0) empty = true;
+    return found;
+  });
+  if (!empty) return text.replace(pattern, replacement);
+  let out = "";
+  let last = 0;
+  for (const match of findMatches(text, query, options).matches) {
+    out += text.slice(last, match.from) + replacementFor(text, match, query, replacement, options);
+    last = match.to;
+  }
+  return out + text.slice(last);
 }

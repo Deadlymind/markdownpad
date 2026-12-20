@@ -257,7 +257,9 @@ export function indentOnTab(state: EditorState, outdent: boolean): Edit {
     const match = LIST_RE.exec(line);
     const indent = indentOf(line);
     if (!outdent) {
-      if (match && indent <= firstIndent) unit = match[2].length + 1;
+      // Lines indented further belong to the item above: keep looking for the item itself.
+      if (indent > firstIndent) continue;
+      if (match) unit = match[2].length + 1;
       break;
     }
     if (indent < firstIndent) {
@@ -279,7 +281,7 @@ export function indentOnTab(state: EditorState, outdent: boolean): Edit {
   const ordered = multiline ? null : ORDERED_RE.exec(next[0]);
   if (ordered) {
     let number = outdent ? Number(ordered[2]) : 1;
-    if (outdent) {
+    {
       const target = ordered[1].length;
       for (let i = above.length - 1; i >= 0 && above.length - i < 200; i--) {
         if (above[i].trim() === "") continue;

@@ -50,9 +50,13 @@ export function slugify(text: string): string {
 
 function uniqueSlug(base: string, seen: Map<string, number>): string {
   const key = base || "section";
-  const count = seen.get(key) ?? 0;
+  let count = seen.get(key) ?? 0;
+  let slug = count === 0 ? key : `${key}-${count}`;
+  // "Intro", "Intro", "Intro 1": the numbered slug may already belong to another heading.
+  while (seen.has(slug) && slug !== key) slug = `${key}-${++count}`;
   seen.set(key, count + 1);
-  return count === 0 ? key : `${key}-${count}`;
+  if (slug !== key) seen.set(slug, 1);
+  return slug;
 }
 
 function inlineText(token: Token | undefined): string {

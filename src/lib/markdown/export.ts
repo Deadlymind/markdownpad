@@ -7,6 +7,8 @@ import { documentCss, exportPageCss } from "./styles";
 
 /** `[label]: attachment:id` */
 const DEFINITION_RE = /^([ ]{0,3}\[[^\]\n]+\]:[ \t]*)<?attachment:([a-z0-9-]+)>?/gim;
+/** `<img src="attachment:id">`, written by hand to give a picture a size. */
+const HTML_SRC_RE = /(<img\b[^>]*?\ssrc\s*=\s*["']?)attachment:([a-z0-9-]+)/gi;
 /** An image data URL used as the source of an inline image or in a reference definition. */
 const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+)/gim;
 
@@ -79,13 +81,16 @@ export async function exportMarkdown(source: string, images: ImageStore): Promis
   // Reference definitions that already point at a stored image get the data in place.
   const defined = new Set<string>();
   for (const match of body.matchAll(DEFINITION_RE)) defined.add(match[2]);
+  for (const match of body.matchAll(HTML_SRC_RE)) defined.add(match[2]);
   if (ids.size === 0 && defined.size === 0) return source;
   const urls = new Map<string, string>();
   for (const id of new Set([...ids, ...defined])) {
     const url = await images.dataUrl(id).catch(() => null);
     if (url) urls.set(id, url);
   }
-  const withData = body.replace(DEFINITION_RE, (all, label: string, id: string) => (urls.has(id) ? `${label}${urls.get(id)}` : all));
+  const withData = body
+    .replace(DEFINITION_RE, (all, label: string, id: string) => (urls.has(id) ? `${label}${urls.get(id)}` : all))
+    .replace(HTML_SRC_RE, (all, lead: string, id: string) => (urls.has(id) ? `${lead}${urls.get(id)}` : all));
   const definitions = [...ids].filter((id) => urls.has(id)).map((id) => `[image-${id}]: ${urls.get(id)}`);
   return definitions.length > 0 ? `${withData.replace(/\s+$/, "")}\n\n${definitions.join("\n")}\n` : withData;
 }
