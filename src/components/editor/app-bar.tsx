@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageMenu } from "../../app/language";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -230,6 +231,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
           </DropdownMenuSub>
         </DropdownMenuContent>
       </DropdownMenu>
+      <LanguageMenu />
       <ThemeToggle />
     </header>
   );

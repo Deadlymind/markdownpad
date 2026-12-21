@@ -137,16 +137,16 @@ export function Sidebar(props: Props) {
             >
               <span className="flex items-center gap-2">
                 {active && <span className="h-3.5 w-1 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
-                <span className="truncate text-sm font-medium">{doc.title}</span>
+                <span translate="no" className="truncate text-sm font-medium">{doc.title}</span>
               </span>
               {hit ? (
-                <span className="line-clamp-2 text-xs break-words text-muted-foreground">
+                <span translate="no" className="line-clamp-2 text-xs break-words text-muted-foreground">
                   {hit.before}
                   {hit.match && <mark className="rounded-xs bg-brand/60 px-0.5 text-foreground">{hit.match}</mark>}
                   {hit.after}
                 </span>
               ) : (
-                <span className="truncate text-xs text-muted-foreground">{preview(doc.content) || "Empty document"}</span>
+                <span className="truncate text-xs text-muted-foreground">{preview(doc.content) ? <bdi translate="no">{preview(doc.content)}</bdi> : "Empty document"}</span>
               )}
               <span className="tabular text-[11px] text-muted-foreground/80">
                 {hit && hit.count > 0 ? `${hit.count} ${hit.count === 1 ? "match" : "matches"} · ` : ""}
@@ -288,7 +288,7 @@ export function Sidebar(props: Props) {
                     heading.level === minLevel && "font-medium text-foreground",
                   )}
                 >
-                  {heading.text || "(empty heading)"}
+                  {heading.text ? <bdi translate="no">{heading.text}</bdi> : "(empty heading)"}
                 </button>
               </li>
             ))}
