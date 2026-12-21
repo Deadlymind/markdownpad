@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import type { ImageStore } from "@/lib/storage/images";
 import { ATTACHMENT_SCHEME } from "@/lib/storage/images";
 
@@ -48,14 +49,14 @@ function loadMermaid(): Promise<Mermaid> {
 }
 
 function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOptions["mathOutput"]): string {
-  const key = `${output}|${display ? "d" : "i"}|${tex}`;
+  const key = `${locale()}|${output}|${display ? "d" : "i"}|${tex}`;
   let html = mathCache.get(key);
   if (html === undefined) {
     try {
       html = engine.renderToString(tex, { displayMode: display, output, throwOnError: false, strict: "ignore", trust: false, maxExpand: 1000 });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not typeset this formula";
-      html = `<span class="md-math-error" title="${message.replace(/"/g, "&quot;").replace(/</g, "&lt;")}">${tex.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`;
+      const message = t("Could not typeset this formula") + (error instanceof Error ? ` — ${error.message}` : "");
+      html = `<span class="md-math-error" title="${message.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">${tex.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`;
     }
     if (mathCache.size > 2000) mathCache.clear();
     mathCache.set(key, html);
@@ -66,6 +67,8 @@ function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOp
 function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathOutput"]) {
   const tex = el.textContent ?? "";
   el.innerHTML = typeset(engine, tex, el.classList.contains("md-math-block"), output);
+  const error = el.querySelector<HTMLElement>(".katex-error[title]");
+  if (error && locale() !== "en") error.title = `${t("Could not typeset this formula")} — ${error.title}`;
   el.dataset.rendered = "true";
 }
 
@@ -109,7 +112,11 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   el.replaceChildren();
   const note = document.createElement("p");
   note.className = "md-diagram-error";
-  note.textContent = `Diagram error: ${diagram.error.split("\n")[0]}`;
+  const first = diagram.error.split("\n")[0];
+  const line = /^Parse error on line (\d+):?$/i.exec(first)?.[1];
+  const detail = line && locale() !== "en" ? t("Parse error on line {line}", { line: Number(line).toLocaleString(locale()) })
+    : first === "Could not draw this diagram" ? t("Could not draw this diagram") : first;
+  note.textContent = `${t("Diagram error:")} ${detail}`;
   const pre = document.createElement("pre");
   const inner = document.createElement("code");
   inner.textContent = code;
@@ -125,7 +132,7 @@ function attachmentId(img: HTMLImageElement): string | null {
 function markMissing(img: HTMLImageElement) {
   img.removeAttribute("src");
   img.classList.add("md-missing-image");
-  img.alt = `Missing image${img.alt ? `: ${img.alt}` : ""}`;
+  img.alt = `${t("Missing image")}${img.alt ? `: ${img.alt}` : ""}`;
 }
 
 /**

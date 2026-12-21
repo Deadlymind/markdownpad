@@ -1,3 +1,4 @@
+import { locale, rtl, t } from "@/i18n";
 import type { ImageStore } from "@/lib/storage/images";
 import type { PreviewTheme } from "@/lib/settings";
 import { enhance } from "./enhance";
@@ -27,7 +28,7 @@ export function safeFileName(title: string): string {
     .trim()
     .replace(/[. ]+$/, "")
     .slice(0, 80);
-  return cleaned || "document";
+  return cleaned || t("document");
 }
 
 /**
@@ -49,9 +50,15 @@ export async function renderDocumentHtml(source: string, options: RenderOptions,
   return root.innerHTML;
 }
 
+/** Keep the raw English fragment, but retain language and reading direction when pasting a localized one. */
+export function clipboardHtml(bodyHtml: string): string {
+  if (locale() === "en") return bodyHtml;
+  return `<div lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}">${bodyHtml}</div>`;
+}
+
 export function buildStandaloneHtml(title: string, bodyHtml: string, theme: PreviewTheme): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -136,7 +143,7 @@ export function printHtml(html: string, title: string): Promise<void> {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
-    frame.title = "Print preview";
+    frame.title = t("Print preview");
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
     const timeout = setTimeout(() => {
       frame.remove();
@@ -155,9 +162,12 @@ export function printHtml(html: string, title: string): Promise<void> {
       void ready.then(() => {
         // Browsers suggest the page title as the PDF file name.
         const previousTitle = document.title;
+        // The suggested filename belongs to the document, even if it matches a UI label.
+        document.documentElement.setAttribute("data-print-title", "");
         document.title = title;
         const cleanup = () => {
           document.title = previousTitle;
+          document.documentElement.removeAttribute("data-print-title");
           setTimeout(() => frame.remove(), 1000);
         };
         win.addEventListener("afterprint", cleanup, { once: true });
@@ -250,12 +260,12 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
   style("table", "border-collapse:collapse;margin:0 0 16px");
   for (const cell of root.querySelectorAll<HTMLElement>("th, td")) {
     const align = cell.style.textAlign;
-    cell.setAttribute("style", `border:1px solid #d1d9e0;padding:6px 12px;text-align:${align || "left"}${cell.tagName === "TH" ? ";background:#f6f8fa;font-weight:600" : ""}`);
+    cell.setAttribute("style", `border:1px solid #d1d9e0;padding:6px 12px;text-align:${align || (rtl() ? "right" : "left")}${cell.tagName === "TH" ? ";background:#f6f8fa;font-weight:600" : ""}`);
   }
-  style("pre", `background:#f6f8fa;border:1px solid #e3e8ee;border-radius:6px;padding:12px 14px;font-family:${MONO};font-size:13px;line-height:1.5;white-space:pre-wrap`);
+  style("pre", `direction:ltr;text-align:left;background:#f6f8fa;border:1px solid #e3e8ee;border-radius:6px;padding:12px 14px;font-family:${MONO};font-size:13px;line-height:1.5;white-space:pre-wrap`);
   style(":not(pre) > code", `background:#eff1f3;border-radius:4px;padding:1px 5px;font-family:${MONO};font-size:0.9em`);
   style("pre code", `font-family:${MONO}`);
-  style("blockquote", "margin:0 0 16px;padding:0 0 0 14px;border-left:4px solid #d1d9e0;color:#59636e");
+  style("blockquote", "margin:0 0 16px;padding-inline-start:14px;border-inline-start:4px solid #d1d9e0;color:#59636e");
   style("img", "max-width:100%;height:auto");
   style("a", "color:#0969da");
   style("hr", "border:0;border-top:2px solid #d1d9e0;margin:24px 0");
@@ -265,7 +275,7 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
   for (const box of root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
     box.replaceWith(document.createTextNode(box.checked ? "☑ " : "☐ "));
   }
-  for (const list of root.querySelectorAll<HTMLElement>("ul.contains-task-list")) list.setAttribute("style", "list-style:none;padding-left:8px");
+  for (const list of root.querySelectorAll<HTMLElement>("ul.contains-task-list")) list.setAttribute("style", "list-style:none;padding-inline-start:8px");
   for (const el of root.querySelectorAll("[class]")) el.removeAttribute("class");
 
   // innerText needs the element to be laid out to produce line breaks.
@@ -274,6 +284,6 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
   const text = root.innerText;
   root.remove();
   root.removeAttribute("style");
-  const html = `<div style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2328">${root.innerHTML}</div>`;
+  const html = `<div lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}" style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2328">${root.innerHTML}</div>`;
   return { html, text };
 }

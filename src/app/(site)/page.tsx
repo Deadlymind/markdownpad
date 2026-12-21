@@ -1,3 +1,4 @@
+import { SplitExample } from "@/components/site/split-example";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -61,14 +62,6 @@ const jsonLd = {
 
 const brandButton = "h-11 bg-brand px-5 text-base text-brand-foreground hover:bg-brand/85";
 
-/** One line of the source pane in the hero illustration. */
-function Src({ children, dim }: { children?: React.ReactNode; dim?: boolean }) {
-  return <div className={dim ? "text-muted-foreground" : undefined}>{children ?? "\u00a0"}</div>;
-}
-
-function Syn({ children }: { children: React.ReactNode }) {
-  return <span className="text-brand-ink">{children}</span>;
-}
 
 export default function HomePage() {
   return (
@@ -113,91 +106,7 @@ export default function HomePage() {
             </ul>
           </div>
 
-          {/* A picture of the split view, drawn in HTML. */}
-          <div className="mt-14 overflow-hidden rounded-xl border bg-card shadow-2xl shadow-black/10 dark:shadow-black/50" role="img" aria-label="The editor: Markdown source on the left and the rendered document on the right">
-            <div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2.5">
-              <span className="size-2.5 rounded-full bg-foreground/15" />
-              <span className="size-2.5 rounded-full bg-foreground/15" />
-              <span className="size-2.5 rounded-full bg-foreground/15" />
-              <span className="ml-3 font-mono text-xs text-muted-foreground">release-notes.md</span>
-              <span className="ml-auto rounded-md bg-brand px-2 py-0.5 text-[11px] font-medium text-brand-foreground">Export</span>
-            </div>
-            <div className="grid md:grid-cols-2">
-              <div className="space-y-0 border-b bg-paper p-5 font-mono text-[12.5px] leading-[1.75] md:border-r md:border-b-0" aria-hidden="true">
-                <Src>
-                  <Syn>#</Syn> Release notes
-                </Src>
-                <Src />
-                <Src>
-                  Version <Syn>**</Syn>2.4<Syn>**</Syn> ships <Syn>*</Syn>today<Syn>*</Syn>.
-                </Src>
-                <Src />
-                <Src>
-                  <Syn>- [x]</Syn> Faster search
-                </Src>
-                <Src>
-                  <Syn>- [x]</Syn> Dark mode
-                </Src>
-                <Src>
-                  <Syn>- [ ]</Syn> Offline sync
-                </Src>
-                <Src />
-                <Src dim>| Plan | Seats | Price |</Src>
-                <Src dim>| :--- | ----: | ----: |</Src>
-                <Src dim>| Team |    10 |   $40 |</Src>
-                <Src dim>| Org  |   100 |  $300 |</Src>
-                <Src />
-                <Src>
-                  Area: <Syn>$</Syn>A = \pi r^2<Syn>$</Syn>
-                </Src>
-              </div>
-              <div className="p-6 text-[15px] leading-relaxed" aria-hidden="true">
-                <div className="border-b pb-2 font-sans text-2xl font-semibold">Release notes</div>
-                <p className="mt-3">
-                  Version <strong>2.4</strong> ships <em>today</em>.
-                </p>
-                <ul className="mt-3 space-y-1">
-                  {[
-                    ["Faster search", true],
-                    ["Dark mode", true],
-                    ["Offline sync", false],
-                  ].map(([label, done]) => (
-                    <li key={String(label)} className="flex items-center gap-2">
-                      <span className={`flex size-4 items-center justify-center rounded-[4px] border text-[11px] leading-none ${done ? "border-brand bg-brand text-brand-foreground" : "border-foreground/30"}`}>{done ? "✓" : ""}</span>
-                      {label}
-                    </li>
-                  ))}
-                </ul>
-                <table className="mt-4 border-collapse text-sm">
-                  <thead>
-                    <tr>
-                      <th className="border bg-muted/60 px-3 py-1.5 text-left font-semibold">Plan</th>
-                      <th className="border bg-muted/60 px-3 py-1.5 text-right font-semibold">Seats</th>
-                      <th className="border bg-muted/60 px-3 py-1.5 text-right font-semibold">Price</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="border px-3 py-1.5">Team</td>
-                      <td className="tabular border px-3 py-1.5 text-right">10</td>
-                      <td className="tabular border px-3 py-1.5 text-right">$40</td>
-                    </tr>
-                    <tr>
-                      <td className="border px-3 py-1.5">Org</td>
-                      <td className="tabular border px-3 py-1.5 text-right">100</td>
-                      <td className="tabular border px-3 py-1.5 text-right">$300</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <p className="mt-4">
-                  Area:{" "}
-                  <span className="font-heading text-lg italic">
-                    A = πr<sup>2</sup>
-                  </span>
-                </p>
-              </div>
-            </div>
-          </div>
+          <SplitExample />
         </div>
       </section>
 

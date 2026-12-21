@@ -67,8 +67,11 @@ export class ImageStore {
     for (const content of contents) {
       for (const match of content.matchAll(ATTACHMENT_RE)) used.add(match[1]);
     }
+    // A pristine walkthrough can switch to another local illustration at any time.
+    const hasNotebook = [...used].some((id) => /^sample-notebook(?:-[a-z]{2})?$/.test(id));
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     for (const image of await this.db.all<StoredImage>("images")) {
+      if (hasNotebook && /^sample-notebook(?:-[a-z]{2})?$/.test(image.id)) continue;
       if (!used.has(image.id) && image.createdAt < cutoff) await this.db.delete("images", image.id);
     }
   }

@@ -1,3 +1,5 @@
+import { locale, plural, t } from "@/i18n";
+
 export type TextStats = { words: number; characters: number; charactersNoSpaces: number; lines: number; readingMinutes: number };
 
 const WORDS_PER_MINUTE = 230;
@@ -17,11 +19,18 @@ function toPlainText(source: string): string {
     .replace(/[*_~`|]/g, " ");
 }
 
-let segmenter: Intl.Segmenter | null | undefined;
+/** Use a numeric count for plural selection and the selected locale's digits for display. */
+export function formatCount(count: number, one: string, other: string, vars?: Record<string, string | number>): string {
+  return plural(count, one, other, vars).replace(String(count), () => count.toLocaleString(locale()));
+}
 
-function countWords(text: string): number {
-  if (segmenter === undefined) {
-    segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "word" }) : null;
+let segmenter: Intl.Segmenter | null | undefined;
+let segmentLanguage = "";
+
+function countWords(text: string, language: string): number {
+  if (segmenter === undefined || segmentLanguage !== language) {
+    segmentLanguage = language;
+    segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(language, { granularity: "word" }) : null;
   }
   // Intl.Segmenter also counts languages written without spaces; it is skipped for very long
   // texts, where the simple split is much faster.
@@ -33,9 +42,9 @@ function countWords(text: string): number {
   return text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 }
 
-export function computeStats(source: string): TextStats {
+export function computeStats(source: string, language = locale()): TextStats {
   const plain = toPlainText(source);
-  const words = countWords(plain);
+  const words = countWords(plain, language);
   return {
     words,
     // Counted by character, not by UTF-16 unit: an emoji is one, not two.
@@ -47,9 +56,10 @@ export function computeStats(source: string): TextStats {
 }
 
 export function formatReadingTime(minutes: number): string {
-  if (minutes === 0) return "0 min read";
-  if (minutes < 60) return `${minutes} min read`;
+  const lang = locale();
+  if (minutes < 60) return t("{minutes} min read", { minutes: minutes.toLocaleString(lang) });
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min read` : `${hours} h read`;
+  const params = { hours: hours.toLocaleString(lang), minutes: rest.toLocaleString(lang) };
+  return rest ? t("{hours} h {minutes} min read", params) : t("{hours} h read", params);
 }

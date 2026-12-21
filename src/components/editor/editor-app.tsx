@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { CheckCircle2, FileUp, Minimize2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -21,9 +23,9 @@ import {
 } from "@/lib/editor/commands";
 import { findMatches, replaceAll, replacementFor, type FindResult } from "@/lib/editor/find";
 import { loadHighlighter, renderMarkdown, type Heading } from "@/lib/markdown/engine";
-import { buildStandaloneHtml, copyRich, copyText, downloadText, exportMarkdown, importMarkdown, inlineStylesForClipboard, printHtml, renderDocumentHtml, safeFileName } from "@/lib/markdown/export";
+import { buildStandaloneHtml, clipboardHtml, copyRich, copyText, downloadText, exportMarkdown, importMarkdown, inlineStylesForClipboard, printHtml, renderDocumentHtml, safeFileName } from "@/lib/markdown/export";
 import { hasRichFormatting, htmlToMarkdown } from "@/lib/markdown/html-to-markdown";
-import { computeStats, formatReadingTime } from "@/lib/markdown/stats";
+import { computeStats, formatCount, formatReadingTime } from "@/lib/markdown/stats";
 import { buildToc, findToc } from "@/lib/markdown/toc";
 import { settingsStore, type Settings, type ViewMode } from "@/lib/settings";
 import { getDocStore } from "@/lib/storage/doc-store";
@@ -39,6 +41,11 @@ import { Toolbar, type ToolbarAction } from "./toolbar";
 
 const TEXT_FILE = /\.(?:md|markdown|mdown|mkd|mdx|txt|text)$/i;
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
+const EXPORT_ERRORS = [
+  "The print preview did not load", "The print preview is not available", "Printing failed",
+  "The browser blocked access to the clipboard", "Could not read the image", "Database request failed",
+];
+
 const NO_MATCHES: FindResult = { matches: [], error: null, truncated: false };
 
 type Cursor = { line: number; column: number; selected: number; selectedWords: number };
@@ -59,6 +66,7 @@ function isTextFile(file: File): boolean {
 }
 
 export function EditorApp() {
+  const lang = useLocale();
   const store = getDocStore();
   const { ready, persistent, docs, activeId } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const settings = useSyncExternalStore(settingsStore.subscribe, settingsStore.getSnapshot, settingsStore.getServerSnapshot);
@@ -100,21 +108,29 @@ export function EditorApp() {
     void store.init();
   }, [store]);
 
+  useEffect(() => {
+    if (ready) void store.refreshLanguage().catch(() => toast.error("The image could not be stored in this browser"));
+  }, [ready, store, lang]);
+
   // /editor/?sample=1 opens the sample document.
   useEffect(() => {
     if (!ready || sampleHandledRef.current || params.get("sample") !== "1") return;
     sampleHandledRef.current = true;
-    void store.openSample().then(() => router.replace("/editor/"));
+    void store.openSample().then(() => {
+      const next = new URLSearchParams(window.location.search);
+      next.delete("sample");
+      router.replace(next.size ? `/editor/?${next}` : "/editor/");
+    });
   }, [ready, params, store, router]);
 
   // --- Rendering -----------------------------------------------------------------------------
 
-  const delayed = useDebounced(content, content.length > 60_000 ? 320 : 110, docId);
+  const delayed = useDebounced(content, content.length > 60_000 ? 320 : 110, `${docId}:${lang}`);
   const rendered = useMemo(
     () => renderMarkdown(delayed, { math: settings.math, mermaid: settings.mermaid, revision: highlighterRevision }),
     [delayed, settings.math, settings.mermaid, highlighterRevision],
   );
-  const stats = useMemo(() => computeStats(delayed), [delayed]);
+  const stats = useMemo(() => computeStats(delayed, lang), [delayed, lang]);
 
   useEffect(() => {
     if (!rendered.needsHighlighter) return;
@@ -298,7 +314,7 @@ export function EditorApp() {
     const next = replaceAll(value, find.query, find.replacement, find.options);
     if (next === value) return;
     editor.apply(diffEdit(value, next), { keepFocus: true });
-    toast.success(`Replaced ${count}${result.truncated ? "+" : ""} ${count === 1 ? "match" : "matches"}`);
+    toast.success(<Notice message={() => formatCount(count, "Replaced {count}{more} match", "Replaced {count}{more} matches", { more: result.truncated ? "+" : "" })} />);
   };
 
   // --- View ----------------------------------------------------------------------------------
@@ -377,12 +393,12 @@ export function EditorApp() {
     const parts: string[] = [];
     for (const file of files) {
       if (file.size > MAX_IMAGE_BYTES) {
-        toast.error(`${file.name || "Image"} is larger than 20 MB`);
+        toast.error(<Notice message={() => t("{name} is larger than 20 MB", { name: file.name || t("Image") })} />);
         continue;
       }
       try {
         const id = await store.images.add(file, file.name || "image");
-        const alt = (file.name || "image").replace(/\.[a-z0-9]+$/i, "").replace(/[[\]]/g, "");
+        const alt = (file.name || t("image")).replace(/\.[a-z0-9]+$/i, "").replace(/[[\]]/g, "");
         parts.push(`![${alt}](attachment:${id})`);
       } catch {
         toast.error("The image could not be stored in this browser");
@@ -392,26 +408,26 @@ export function EditorApp() {
     const state = editor.getState();
     const text = parts.join("\n\n");
     editor.apply({ from: state.start, to: state.end, insert: text, selStart: state.start + text.length, selEnd: state.start + text.length });
-    toast.success(parts.length === 1 ? "Image embedded" : `${parts.length} images embedded`, { description: "Stored in this browser and included when you export." });
+    toast.success(parts.length === 1 ? "Image embedded" : <Notice message={() => formatCount(parts.length, "{count} image embedded", "{count} images embedded")} />, { description: "Stored in this browser and included when you export." });
   };
 
   const openTextFiles = async (files: File[]) => {
     let opened = 0;
     for (const file of files) {
       if (file.size > MAX_TEXT_BYTES) {
-        toast.error(`${file.name} is larger than 5 MB`);
+        toast.error(<Notice message={() => t("{name} is larger than 5 MB", { name: file.name })} />);
         continue;
       }
       try {
         const raw = (await file.text()).replace(/\r\n?/g, "\n").replace(/^\uFEFF/, "");
         const text = await importMarkdown(raw, store.images);
-        store.create({ title: file.name.replace(TEXT_FILE, "") || "Untitled", content: text });
+        store.create({ title: file.name.replace(TEXT_FILE, "") || t("Untitled"), content: text });
         opened++;
       } catch {
-        toast.error(`${file.name} could not be read`);
+        toast.error(<Notice message={() => t("{name} could not be read", { name: file.name })} />);
       }
     }
-    if (opened > 0) toast.success(opened === 1 ? "File opened" : `${opened} files opened`);
+    if (opened > 0) toast.success(opened === 1 ? "File opened" : <Notice message={() => formatCount(opened, "{count} file opened", "{count} files opened")} />);
   };
 
   const handleFiles = (files: File[]) => {
@@ -459,7 +475,7 @@ export function EditorApp() {
     try {
       if (kind === "markdown") {
         downloadText(`${name}.md`, await exportMarkdown(source, store.images), "text/markdown");
-        toast.success(`Downloaded ${name}.md`);
+        toast.success(<Notice message={() => t("Downloaded {name}", { name: `${name}.md` })} />);
       } else if (kind === "copy-markdown") {
         await copyText(source);
         toast.success("Markdown copied");
@@ -467,12 +483,12 @@ export function EditorApp() {
         const body = await renderDocumentHtml(source, options, store.images);
         if (kind === "html") {
           downloadText(`${name}.html`, buildStandaloneHtml(target.title, body, settings.previewTheme), "text/html");
-          toast.success(`Downloaded ${name}.html`);
+          toast.success(<Notice message={() => t("Downloaded {name}", { name: `${name}.html` })} />);
         } else if (kind === "pdf") {
           await printHtml(buildStandaloneHtml(target.title, body, settings.previewTheme), name);
           toast.message("Choose “Save as PDF” as the printer", { description: "The document is laid out for paper, without the editor around it.", id: "print" });
         } else if (kind === "copy-html") {
-          await copyText(body);
+          await copyText(clipboardHtml(body));
           toast.success("HTML copied");
         } else {
           const rich = inlineStylesForClipboard(body);
@@ -481,14 +497,17 @@ export function EditorApp() {
         }
       }
     } catch (error) {
-      toast.error("That did not work", { description: error instanceof Error ? error.message : undefined });
+      const key = EXPORT_ERRORS.find((message) => error instanceof Error && error.message === message);
+      const fallback = kind === "pdf" ? "Printing failed" : kind.startsWith("copy-") ? "The browser blocked access to the clipboard" : undefined;
+      const detail = key ?? fallback;
+      toast.error("That did not work", { description: detail ? <Notice message={() => t(detail)} /> : undefined });
     }
   };
 
   const deleteDoc = (id: string) => {
     const removed = store.remove(id);
     if (!removed) return;
-    toast(`Deleted “${removed.title}”`, { action: { label: "Undo", onClick: () => store.restore(removed) }, duration: 8000 });
+    toast(<Notice message={() => t("Deleted “{title}”", { title: removed.title })} />, { action: { label: "Undo", onClick: () => store.restore(removed) }, duration: 8000 });
   };
 
   // --- Layout --------------------------------------------------------------------------------
@@ -497,7 +516,8 @@ export function EditorApp() {
   const ratioFromPointer = (clientX: number): number => {
     const rect = splitRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return ratio;
-    return Math.min(0.8, Math.max(0.2, (clientX - rect.left) / rect.width));
+    const offset = rtl() ? rect.right - clientX : clientX - rect.left;
+    return Math.min(0.8, Math.max(0.2, offset / rect.width));
   };
 
   const sidebar = (
@@ -577,7 +597,7 @@ export function EditorApp() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        {!focusMode && settings.sidebarOpen && <aside className="hidden w-64 shrink-0 border-r md:block lg:w-72">{sidebar}</aside>}
+        {!focusMode && settings.sidebarOpen && <aside className="hidden w-64 shrink-0 border-e md:block lg:w-72">{sidebar}</aside>}
 
         <div className="flex min-w-0 flex-1 flex-col">
           {!focusMode && showEditor && <Toolbar onAction={handleAction} onImages={(files) => void embedImages(files)} />}
@@ -612,6 +632,7 @@ export function EditorApp() {
                 key={doc.id}
                 ref={editorRef}
                 docId={doc.id}
+                sample={doc.sample}
                 initialValue={doc.content}
                 fontSize={focusMode ? Math.max(16, settings.editorFontSize + 1) : settings.editorFontSize}
                 spellcheck={settings.spellcheck}
@@ -654,8 +675,9 @@ export function EditorApp() {
                 onPointerCancel={() => setDragRatio(null)}
                 onDoubleClick={() => settingsStore.update({ splitRatio: 0.5 })}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowLeft") settingsStore.update({ splitRatio: settings.splitRatio - 0.02 });
-                  else if (event.key === "ArrowRight") settingsStore.update({ splitRatio: settings.splitRatio + 0.02 });
+                  const step = rtl() ? -0.02 : 0.02;
+                  if (event.key === "ArrowLeft") settingsStore.update({ splitRatio: settings.splitRatio - step });
+                  else if (event.key === "ArrowRight") settingsStore.update({ splitRatio: settings.splitRatio + step });
                   else if (event.key === "Home") settingsStore.update({ splitRatio: 0.5 });
                 }}
               >
@@ -687,7 +709,7 @@ export function EditorApp() {
             )}
           </div>
 
-          <footer className={cn("flex h-7 shrink-0 items-center gap-3 border-t px-3 text-[11px] text-muted-foreground tabular", focusMode ? "border-transparent bg-paper" : "bg-background")}>
+          <footer className={cn("flex min-h-7 flex-wrap shrink-0 items-center gap-x-3 gap-y-1 border-t px-3 py-1 text-[11px] text-muted-foreground tabular", focusMode ? "border-transparent bg-paper" : "bg-background")}>
             {!focusMode && (
               <span className={cn("flex items-center gap-1", !persistent && "text-destructive")}>
                 {persistent ? <CheckCircle2 className="size-3" /> : <TriangleAlert className="size-3" />}
@@ -695,23 +717,21 @@ export function EditorApp() {
               </span>
             )}
             {showEditor && (
-              <span className="max-sm:hidden">
-                Ln {cursor.line}, Col {cursor.column}
-                {cursor.selected > 0 && ` · ${cursor.selectedWords} ${cursor.selectedWords === 1 ? "word" : "words"}, ${cursor.selected} chars selected`}
+              <span className="max-sm:hidden" translate="no">
+                {t("Ln {line}, Col {column}", { line: cursor.line.toLocaleString(lang), column: cursor.column.toLocaleString(lang) })}
+                {cursor.selected > 0 && ` · ${formatCount(cursor.selectedWords, "{count} word", "{count} words")}, ${formatCount(cursor.selected, "{count} char selected", "{count} chars selected")}`}
               </span>
             )}
             <span id="editor-keyboard-hint" className="sr-only">
               Tab indents. Press Escape, then Tab, to move focus out of the editor.
             </span>
-            <span className="ml-auto flex items-center gap-3" aria-live="off">
+            <span className="ms-auto flex flex-wrap items-center gap-x-3" aria-live="off" translate="no">
+              <span>{formatCount(stats.words, "{count} word", "{count} words")}</span>
               <span>
-                {stats.words.toLocaleString()} {stats.words === 1 ? "word" : "words"}
+                <span className="max-sm:hidden">{formatCount(stats.characters, "{count} character", "{count} characters")}</span>
+                <span className="sm:hidden">{formatCount(stats.characters, "{count} char", "{count} chars")}</span>
               </span>
-              <span>
-                {stats.characters.toLocaleString()} <span className="max-sm:hidden">characters</span>
-                <span className="sm:hidden">chars</span>
-              </span>
-              <span className="max-sm:hidden">{stats.lines.toLocaleString()} lines</span>
+              <span className="max-sm:hidden">{formatCount(stats.lines, "{count} line", "{count} lines")}</span>
               <span>{formatReadingTime(stats.readingMinutes)}</span>
             </span>
           </footer>
@@ -739,7 +759,7 @@ export function EditorApp() {
       )}
 
       <Sheet open={mobileSidebar} onOpenChange={setMobileSidebar}>
-        <SheetContent side="left" className="w-[19rem] gap-0 p-0 md:hidden" aria-describedby={undefined}>
+        <SheetContent side={rtl() ? "right" : "left"} className="w-[19rem] gap-0 p-0 md:hidden" aria-describedby={undefined}>
           <SheetHeader className="sr-only">
             <SheetTitle>Documents and outline</SheetTitle>
             <SheetDescription>Switch documents or jump to a heading.</SheetDescription>
@@ -764,4 +784,10 @@ export function EditorApp() {
       />
     </div>
   );
+}
+
+/** Toast bodies live in a separate React tree and can outlive a locale switch. */
+function Notice({ message }: { message: () => string }) {
+  useLocale();
+  return <span translate="no">{message()}</span>;
 }

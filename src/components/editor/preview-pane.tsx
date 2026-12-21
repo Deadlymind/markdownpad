@@ -2,6 +2,8 @@
 
 import "katex/dist/katex.min.css";
 import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { useLocale } from "@/use-locale";
+import { rtl } from "@/i18n";
 import { useTheme } from "next-themes";
 import { enhance } from "@/lib/markdown/enhance";
 import { sanitizeHtml } from "@/lib/markdown/sanitize";
@@ -24,6 +26,7 @@ type Props = {
 };
 
 export function PreviewPane({ html, theme, images, scrollRef, className, onLayout, onScroll, onToggleTask, onJumpToLine }: Props) {
+  const lang = useLocale();
   const contentRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef(onLayout);
   const { resolvedTheme } = useTheme();
@@ -46,7 +49,7 @@ export function PreviewPane({ html, theme, images, scrollRef, className, onLayou
     return () => {
       current = false;
     };
-  }, [html, images, dark]);
+  }, [html, images, dark, lang]);
 
   useEffect(() => {
     const content = contentRef.current;
@@ -98,6 +101,9 @@ export function PreviewPane({ html, theme, images, scrollRef, className, onLayou
     >
       <div
         ref={contentRef}
+        translate="no"
+        dir={rtl() ? "rtl" : "ltr"}
+        lang={lang}
         className={cn("md-body mx-auto max-w-[860px] px-6 pt-6 pb-[40vh] sm:px-8", `md-theme-${theme}`)}
         onClick={handleClick}
         onDoubleClick={(event) => {

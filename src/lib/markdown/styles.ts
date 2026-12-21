@@ -59,7 +59,7 @@ export const documentCss = `
 .md-body del { text-decoration: line-through; color: var(--md-muted); }
 .md-body mark { background: var(--md-mark); color: inherit; padding: 0.05em 0.2em; border-radius: 3px; }
 .md-body hr { height: 0; margin: 1.5em 0; border: 0; border-top: 2px solid var(--md-border); }
-.md-body ul, .md-body ol { padding-left: 2em; }
+.md-body ul, .md-body ol { padding-inline-start: 2em; }
 .md-body ul { list-style: disc; }
 .md-body ul ul { list-style: circle; }
 .md-body ul ul ul { list-style: square; }
@@ -69,21 +69,23 @@ export const documentCss = `
 .md-body li { margin: 0.25em 0; }
 .md-body li > p { margin: 0.5em 0; }
 .md-body li > ul, .md-body li > ol { margin: 0.25em 0 0; }
-.md-body ul.contains-task-list { list-style: none; padding-left: 1.6em; }
+.md-body ul.contains-task-list { list-style: none; padding-inline-start: 1.6em; }
 .md-body li.task-list-item { list-style: none; }
 .md-body .task-list-item-checkbox {
   width: 1em; height: 1em; margin: 0 0.45em 0.2em -1.45em; vertical-align: middle; accent-color: var(--md-link);
 }
-.md-body blockquote { padding: 0 1em; color: var(--md-muted); border-left: 0.25em solid var(--md-border); }
+.md-body blockquote { padding: 0 1em; color: var(--md-muted); border-inline-start: 0.25em solid var(--md-border); }
 .md-body blockquote > :last-child { margin-bottom: 0; }
 .md-body img, .md-body video { max-width: 100%; height: auto; border-radius: 6px; }
 .md-body img.md-missing-image {
   display: inline-block; padding: 0.4em 0.7em; border: 1px dashed var(--md-border); color: var(--md-muted); font-size: 0.85em;
 }
 .md-body table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; border-spacing: 0; }
-.md-body th, .md-body td { padding: 6px 13px; border: 1px solid var(--md-border); text-align: left; }
+.md-body th, .md-body td { padding: 6px 13px; border: 1px solid var(--md-border); text-align: start; }
 .md-body th { font-weight: 600; background: var(--md-subtle); }
 .md-body tr:nth-child(2n) td { background: color-mix(in srgb, var(--md-subtle) 55%, transparent); }
+.md-body pre, .md-body code, .md-body kbd, .md-body .md-math { direction: ltr; unicode-bidi: isolate; }
+.md-body pre { text-align: left; }
 .md-body code, .md-body kbd, .md-body samp, .md-body pre { font-family: var(--md-mono); }
 .md-body code { padding: 0.2em 0.4em; font-size: 0.85em; background: var(--md-code-bg); border-radius: 6px; }
 .md-body pre {
@@ -102,8 +104,8 @@ export const documentCss = `
 .md-body .footnote-ref a { padding: 0 0.15em; }
 .md-body hr.footnotes-sep { margin-top: 2.5em; border-top-width: 1px; }
 .md-body .footnotes { color: var(--md-muted); font-size: 0.875em; }
-.md-body .footnotes ol { padding-left: 1.6em; }
-.md-body .footnote-backref { margin-left: 0.25em; font-family: var(--md-mono); }
+.md-body .footnotes ol { padding-inline-start: 1.6em; }
+.md-body .footnote-backref { margin-inline-start: 0.25em; font-family: var(--md-mono); }
 .md-body .md-math-block { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; text-align: center; }
 .md-body .md-math-block:not([data-rendered]), .md-body .md-math:not([data-rendered]) { font-family: var(--md-mono); font-size: 0.85em; color: var(--md-muted); }
 .md-body .md-math-error { color: #cf222e; font-family: var(--md-mono); font-size: 0.85em; }
@@ -113,7 +115,7 @@ export const documentCss = `
 .md-body .md-mermaid.md-pending { opacity: 0.55; }
 .md-body .md-mermaid > pre { text-align: left; }
 .md-body .md-diagram-error {
-  margin: 0 0 0.5em; padding: 0.5em 0.8em; text-align: left; font-size: 0.85em; color: #82071e; background: #ffebe9;
+  margin: 0 0 0.5em; padding: 0.5em 0.8em; text-align: start; font-size: 0.85em; color: #82071e; background: #ffebe9;
   border-radius: 6px;
 }
 
@@ -128,7 +130,7 @@ export const documentCss = `
 .md-body.md-theme-serif h1, .md-body.md-theme-serif h2 { border-bottom: 0; padding-bottom: 0; font-weight: 600; letter-spacing: -0.01em; }
 .md-body.md-theme-serif h1 { font-size: 2.3em; }
 .md-body.md-theme-serif h2 { font-size: 1.6em; margin-top: 1.8em; }
-.md-body.md-theme-serif blockquote { font-style: italic; border-left-width: 2px; border-left-color: var(--md-link); }
+.md-body.md-theme-serif blockquote { font-style: italic; border-inline-start-width: 2px; border-inline-start-color: var(--md-link); }
 .md-body.md-theme-serif a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .md-body.md-theme-serif hr { width: 30%; margin-left: auto; margin-right: auto; border-top-width: 1px; }
 .md-body.md-theme-serif th { background: none; border-width: 0 0 2px; }

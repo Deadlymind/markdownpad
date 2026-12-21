@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import type { RefObject } from "react";
 import { ArrowDown, ArrowUp, CaseSensitive, ChevronRight, Regex, WholeWord, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,15 +58,16 @@ function OptionToggle({ label, pressed, onToggle, children }: { label: string; p
 }
 
 export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, onReplaceAll, onClose }: Props) {
+  const lang = useLocale();
   const count = result.matches.length;
   const setOption = (key: keyof FindOptions) => onChange({ options: { ...state.options, [key]: !state.options[key] }, active: 0 });
   const status = result.error
-    ? "Invalid pattern"
+    ? t("Invalid pattern")
     : !state.query
       ? ""
       : count === 0
-        ? "No results"
-        : `${Math.min(state.active + 1, count)} of ${count}${result.truncated ? "+" : ""}`;
+        ? t("No results")
+        : t("{current} of {total}", { current: Math.min(state.active + 1, count).toLocaleString(lang), total: count.toLocaleString(lang) + (result.truncated ? "+" : "") });
 
   return (
     <div
@@ -95,11 +99,11 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <div className="relative min-w-[13rem] flex-1 sm:max-w-sm">
+          <div className="relative min-w-[min(13rem,100%)] flex-1 sm:max-w-sm">
             <input
               ref={queryRef}
               type="text"
-              className={cn(field, "pr-[84px]", result.error && "border-destructive")}
+              className={cn(field, "pe-[84px]", result.error && "border-destructive")}
               placeholder="Find"
               aria-label="Find"
               aria-invalid={result.error ? true : undefined}
@@ -114,7 +118,7 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
                 }
               }}
             />
-            <div className="absolute inset-y-0 right-1 flex items-center gap-0.5">
+            <div className="absolute inset-y-0 end-1 flex items-center gap-0.5">
               <OptionToggle label="Match case" pressed={state.options.caseSensitive} onToggle={() => setOption("caseSensitive")}>
                 <CaseSensitive />
               </OptionToggle>
@@ -126,12 +130,13 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
               </OptionToggle>
             </div>
           </div>
-          <div className="flex min-w-fit flex-1 items-center gap-1.5">
+          <div className="flex min-w-[min(13rem,100%)] flex-1 items-center gap-1.5">
           <span
-            className={cn("tabular min-w-[4.5rem] shrink-0 text-xs text-muted-foreground", (result.error || (state.query && count === 0)) && "text-destructive")}
+            className={cn("tabular min-w-0 break-words text-xs text-muted-foreground", (result.error || (state.query && count === 0)) && "text-destructive")}
             role="status"
+            translate="no"
             aria-live="polite"
-            title={result.error ?? undefined}
+            title={result.error ? `${t("Invalid pattern")} — ${result.error}` : undefined}
           >
             {status}
           </span>
@@ -141,7 +146,7 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
           <Button variant="ghost" size="icon-sm" aria-label="Next match" disabled={count === 0} onClick={() => onStep(1)}>
             <ArrowDown />
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Close find" className="ml-auto" onClick={onClose}>
+          <Button variant="ghost" size="icon-sm" aria-label="Close find" className="ms-auto" onClick={onClose}>
             <X />
           </Button>
           </div>
@@ -151,7 +156,7 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <input
               type="text"
-              className={cn(field, "min-w-[13rem] flex-1 sm:max-w-sm")}
+              className={cn(field, "min-w-[min(13rem,100%)] flex-1 sm:max-w-sm")}
               placeholder="Replace with"
               aria-label="Replace with"
               spellCheck={false}

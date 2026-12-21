@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
+import { formatCount } from "@/lib/markdown/stats";
+import { useLocale } from "@/use-locale";
 import { Copy, Download, FilePlus2, FolderOpen, HardDrive, MoreHorizontal, PencilLine, Search, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -32,19 +35,19 @@ type Props = {
   onHeading(heading: Heading): void;
 };
 
-function relativeTime(now: number, then: number): string {
+function relativeTime(now: number, then: number, format: Intl.RelativeTimeFormat, lang: string): string {
   if (!now) return "";
   const seconds = Math.max(0, Math.round((now - then) / 1000));
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("just now");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return lang === "en" ? `${minutes} min ago` : format.format(-minutes, "minute");
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return lang === "en" ? `${hours} h ago` : format.format(-hours, "hour");
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d ago`;
+  if (days < 7) return lang === "en" ? `${days} d ago` : format.format(-days, "day");
   const date = new Date(then);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
+  return date.toLocaleDateString(lang, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
 }
 
 type Hit = { doc: Doc; count: number; before: string; match: string; after: string };
@@ -90,6 +93,8 @@ function preview(content: string): string {
 }
 
 export function Sidebar(props: Props) {
+  const lang = useLocale();
+  const timeFormat = useMemo(() => new Intl.RelativeTimeFormat(lang, { style: "short" }), [lang]);
   const { docs, activeId, headings, tab, persistent } = props;
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -131,7 +136,7 @@ export function Sidebar(props: Props) {
               aria-current={active ? "true" : undefined}
               onClick={() => (hit && hit.count > 0 ? props.onSelectResult(doc.id, query.trim()) : props.onSelect(doc.id))}
               className={cn(
-                "flex w-full flex-col gap-0.5 rounded-md border border-transparent py-2 pr-9 pl-3 text-left outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/60",
+                "flex w-full flex-col gap-0.5 rounded-md border border-transparent py-2 pe-9 ps-3 text-start outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/60",
                 active && "border-border bg-card shadow-xs hover:bg-card",
               )}
             >
@@ -148,9 +153,9 @@ export function Sidebar(props: Props) {
               ) : (
                 <span className="truncate text-xs text-muted-foreground">{preview(doc.content) ? <bdi translate="no">{preview(doc.content)}</bdi> : "Empty document"}</span>
               )}
-              <span className="tabular text-[11px] text-muted-foreground/80">
-                {hit && hit.count > 0 ? `${hit.count} ${hit.count === 1 ? "match" : "matches"} · ` : ""}
-                {relativeTime(now, doc.updatedAt)}
+              <span translate="no" className="tabular text-[11px] text-muted-foreground/80">
+                {hit && hit.count > 0 ? `${formatCount(hit.count, "{count} match", "{count} matches")} · ` : ""}
+                {relativeTime(now, doc.updatedAt, timeFormat, lang)}
               </span>
             </button>
             <DropdownMenu>
@@ -158,8 +163,9 @@ export function Sidebar(props: Props) {
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={`Actions for ${doc.title}`}
-                  className="absolute top-1.5 right-1.5 opacity-0 group-focus-within/doc:opacity-100 group-hover/doc:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                  translate="no"
+                  aria-label={t("Actions for {title}", { title: doc.title })}
+                  className="absolute top-1.5 end-1.5 opacity-0 group-focus-within/doc:opacity-100 group-hover/doc:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <MoreHorizontal />
                 </Button>
@@ -202,7 +208,7 @@ export function Sidebar(props: Props) {
       <TabsContent value="documents" className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-1 px-2 pt-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 start-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
               value={query}
@@ -216,7 +222,7 @@ export function Sidebar(props: Props) {
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery("")}
-                className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 end-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
@@ -246,7 +252,7 @@ export function Sidebar(props: Props) {
                 {hits.map((hit) => row(hit.doc, hit))}
               </ul>
             ) : (
-              <p className="px-2 py-6 text-center text-sm text-muted-foreground">No document contains “{query.trim()}”.</p>
+              <p translate="no" className="break-words px-2 py-6 text-center text-sm text-muted-foreground">{t("No document contains “{query}”.", { query: query.trim() })}</p>
             )
           ) : (
             <ul className="space-y-1" aria-label="Documents">
@@ -282,9 +288,9 @@ export function Sidebar(props: Props) {
                 <button
                   type="button"
                   onClick={() => props.onHeading(heading)}
-                  style={{ paddingLeft: `${8 + (heading.level - minLevel) * 14}px` }}
+                  style={{ paddingInlineStart: `${8 + (heading.level - minLevel) * 14}px` }}
                   className={cn(
-                    "block w-full truncate rounded-md py-1 pr-2 text-left text-[13px] text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
+                    "block w-full truncate rounded-md py-1 pe-2 text-start text-[13px] text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
                     heading.level === minLevel && "font-medium text-foreground",
                   )}
                 >

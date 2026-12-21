@@ -95,22 +95,22 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
   const keepOpen = (event: Event) => event.preventDefault();
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2">
+    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2 max-[450px]:gap-0.5 max-[450px]:px-1 max-[390px]:h-auto max-[390px]:flex-wrap max-[390px]:justify-between max-[390px]:py-1">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={sidebarOpen} onClick={onToggleSidebar}>
-            <PanelLeft />
+            <PanelLeft className="rtl:-scale-x-100" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{sidebarOpen ? "Hide sidebar" : "Show sidebar"}</TooltipContent>
       </Tooltip>
       <Button variant="ghost" size="icon" className="md:hidden" aria-label="Documents and outline" onClick={onOpenMobileSidebar}>
-        <PanelLeft />
+        <PanelLeft className="rtl:-scale-x-100" />
       </Button>
       <Link href="/" aria-label="MarkdownPad home" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
         <LogoMark className="size-7" />
       </Link>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-[390px]:order-last max-[390px]:basis-full">
         <TitleField title={title} onRename={onRename} />
       </div>
 
@@ -127,7 +127,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
                   aria-label={label}
                   onClick={() => onViewMode(mode)}
                   className={cn(
-                    "flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-4",
+                    "flex h-7 w-8 max-[450px]:w-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-4",
                     selected && "bg-background text-foreground shadow-xs",
                     mode === "split" && "max-sm:hidden",
                   )}
@@ -137,7 +137,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
               </TooltipTrigger>
               <TooltipContent>
                 {label}
-                <kbd className="ml-2 font-mono text-[11px] opacity-70">{shortcut}</kbd>
+                <kbd className="ms-2 font-mono text-[11px] opacity-70">{shortcut}</kbd>
               </TooltipContent>
             </Tooltip>
           );
@@ -146,7 +146,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button className="bg-brand text-brand-foreground hover:bg-brand/85" aria-label="Export">
+          <Button className="bg-brand text-brand-foreground hover:bg-brand/85 max-sm:size-8 max-sm:p-0" aria-label="Export">
             <Download /> <span className="max-sm:hidden">Export</span>
           </Button>
         </DropdownMenuTrigger>

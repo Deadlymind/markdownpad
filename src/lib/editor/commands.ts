@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /**
  * Editing commands for the source editor. Each command is a pure function from the current text
  * and selection to a single replacement, which keeps them easy to reason about and lets the
@@ -147,7 +149,8 @@ export function insertLink(state: EditorState): Edit {
     const urlStart = start + selected.length + 3;
     return { from: start, to: end, insert, selStart: urlStart, selEnd: urlStart + 8 };
   }
-  return { from: start, to: end, insert: "[link text](https://)", selStart: start + 1, selEnd: start + 10 };
+  const label = t("link text");
+  return { from: start, to: end, insert: `[${label}](https://)`, selStart: start + 1, selEnd: start + 1 + label.length };
 }
 
 /**
@@ -178,11 +181,11 @@ export function insertCodeBlock(state: EditorState): Edit {
 }
 
 export function insertTable(state: EditorState, rows = 2, columns = 3): Edit {
-  const header = Array.from({ length: columns }, (_, i) => `Column ${i + 1}`);
+  const header = Array.from({ length: columns }, (_, i) => t("Column {number}", { number: i + 1 }));
   const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
   const text = [
     line(header),
-    line(header.map((h) => "-".repeat(h.length))),
+    line(header.map((h) => "-".repeat(Math.max(3, h.length)))),
     ...Array.from({ length: rows }, () => line(header.map((h) => " ".repeat(h.length)))),
   ].join("\n");
   return insertBlock(state, text, [2, 2 + header[0].length]);

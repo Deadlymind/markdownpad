@@ -1,6 +1,7 @@
 import { Database, newId, type StoredDoc } from "./db";
 import { ImageStore } from "./images";
-import { SAMPLE_IMAGE_ID, SAMPLE_TITLE, sampleImageSvg, sampleMarkdown } from "@/lib/markdown/sample";
+import { locale, t } from "@/i18n";
+import { SAMPLE_TITLE, sampleMarkdown, localizedSample } from "@/lib/markdown/sample";
 
 export type Doc = StoredDoc;
 
@@ -35,7 +36,7 @@ export function deriveTitle(content: string): string {
     if (heading) return text.slice(0, 80);
     if (!fallback) fallback = text.slice(0, 80);
   }
-  return fallback || "Untitled";
+  return fallback || t("Untitled");
 }
 
 function sortDocs(docs: Doc[]): Doc[] {
@@ -73,7 +74,13 @@ export class DocStore {
     if (this.started) return;
     this.started = true;
     await this.db.init();
-    let docs = sortDocs(await this.db.all<Doc>("docs"));
+    let docs = sortDocs(await this.db.all<Doc>("docs")).map((doc) => {
+      // Older versions did not mark the initial document. Only recognize the
+      // unmodified original, never an imported, copied or renamed document.
+      if (doc.sample === undefined && doc.autoTitle && doc.createdAt === doc.updatedAt &&
+          doc.title === SAMPLE_TITLE && doc.content === sampleMarkdown) return { ...doc, sample: true };
+      return doc;
+    });
     if (docs.length === 0) {
       const welcome = await this.buildSample();
       await this.db.put("docs", welcome);
@@ -96,12 +103,37 @@ export class DocStore {
     });
   }
 
-  private async buildSample(): Promise<Doc> {
-    if (!(await this.images.has(SAMPLE_IMAGE_ID))) {
-      await this.images.add(new Blob([sampleImageSvg], { type: "image/svg+xml" }), "notebook.svg", SAMPLE_IMAGE_ID);
+  private async sampleData() {
+    const sample = localizedSample();
+    if (!(await this.images.has(sample.imageId))) {
+      await this.images.add(new Blob([sample.svg], { type: "image/svg+xml" }), "notebook.svg", sample.imageId);
     }
+    return { title: sample.title, content: sample.content };
+  }
+
+  private async buildSample(): Promise<Doc> {
+    const data = await this.sampleData();
     const now = Date.now();
-    return { id: newId(), title: SAMPLE_TITLE, autoTitle: true, content: sampleMarkdown, createdAt: now, updatedAt: now };
+    return { id: newId(), ...data, sample: true, autoTitle: true, createdAt: now, updatedAt: now };
+  }
+
+  /** Refresh presentation only. A language switch is not a document edit. */
+  async refreshLanguage() {
+    const language = locale();
+    const sample = this.state.docs.some((d) => d.sample) ? await this.sampleData() : null;
+    if (language !== locale()) return;
+    // Read the current state after the image write. Typing, deleting or
+    // renaming while it was in flight takes precedence over this refresh.
+    let changed = false;
+    const docs = this.state.docs.map((doc) => {
+      if (!doc.autoTitle) return doc;
+      const content = doc.sample && sample ? sample.content : doc.content;
+      const title = doc.sample && sample ? sample.title : deriveTitle(content);
+      if (content === doc.content && title === doc.title) return doc;
+      changed = true;
+      return { ...doc, title, content };
+    });
+    if (changed) this.set({ docs });
   }
 
   get(id: string | null): Doc | undefined {
@@ -151,6 +183,7 @@ export class DocStore {
       id: newId(),
       title: init.title ?? deriveTitle(content),
       autoTitle: init.title === undefined,
+      sample: false,
       content,
       createdAt: now,
       updatedAt: now,
@@ -162,12 +195,13 @@ export class DocStore {
   async createSample(): Promise<Doc> {
     const doc = await this.buildSample();
     this.insert(doc, true);
-    return doc;
+    await this.refreshLanguage();
+    return this.get(doc.id) ?? doc;
   }
 
   /** Opens the sample document, creating it again if it was deleted or edited. */
   async openSample(): Promise<void> {
-    const existing = this.state.docs.find((d) => d.content === sampleMarkdown);
+    const existing = this.state.docs.find((d) => d.sample);
     if (existing) this.setActive(existing.id);
     else await this.createSample();
   }
@@ -177,6 +211,7 @@ export class DocStore {
     if (!doc || doc.content === content) return;
     const next: Doc = {
       ...doc,
+      sample: false,
       content,
       title: doc.autoTitle ? deriveTitle(content) : doc.title,
       updatedAt: Date.now(),
@@ -193,7 +228,7 @@ export class DocStore {
     const next: Doc = trimmed
       ? { ...doc, title: trimmed.slice(0, 120), autoTitle: false, updatedAt: Date.now() }
       : { ...doc, title: deriveTitle(doc.content), autoTitle: true, updatedAt: Date.now() };
-    this.set({ docs: this.state.docs.map((d) => (d.id === id ? next : d)) });
+    this.set({ docs: this.state.docs.map((d) => (d.id === id ? { ...next, sample: false } : d)) });
     this.schedule(id);
   }
 
@@ -201,7 +236,7 @@ export class DocStore {
     const doc = this.get(id);
     if (!doc) return undefined;
     const now = Date.now();
-    const copy: Doc = { ...doc, id: newId(), title: `${doc.title} (copy)`, autoTitle: false, createdAt: now, updatedAt: now };
+    const copy: Doc = { ...doc, id: newId(), title: t("{title} (copy)", { title: doc.title }), sample: false, autoTitle: false, createdAt: now, updatedAt: now };
     this.insert(copy, true);
     return copy;
   }
@@ -215,7 +250,7 @@ export class DocStore {
     void this.db.delete("docs", id).catch(() => undefined);
     if (docs.length === 0) {
       const now = Date.now();
-      const blank: Doc = { id: newId(), title: "Untitled", autoTitle: true, content: "", createdAt: now, updatedAt: now };
+      const blank: Doc = { id: newId(), title: t("Untitled"), autoTitle: true, content: "", createdAt: now, updatedAt: now };
       docs = [blank];
       this.schedule(blank.id);
     }
@@ -229,6 +264,7 @@ export class DocStore {
 
   restore(doc: Doc) {
     this.insert(doc, true);
+    if (doc.sample) void this.refreshLanguage();
   }
 }
 

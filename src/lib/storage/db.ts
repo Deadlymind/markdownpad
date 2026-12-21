@@ -12,6 +12,8 @@ export type StoredDoc = {
   title: string;
   /** While true, the title follows the first heading of the document. */
   autoTitle: boolean;
+  /** Only the pristine, built-in walkthrough may follow the UI language. */
+  sample?: boolean;
   content: string;
   createdAt: number;
   updatedAt: number;

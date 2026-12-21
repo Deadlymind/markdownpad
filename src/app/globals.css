@@ -256,6 +256,18 @@ textarea.editor-text::placeholder {
   outline: 1.5px solid var(--find-active);
 }
 
+/* Keep the overlay and textarea on identical line metrics across script changes. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .editor-text:is(textarea, .editor-mirror) {
+  font-family: var(--font-jetbrains), "Loadout Script", monospace;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+html[dir="rtl"] .editor-text:is(textarea, .editor-mirror),
+html[dir="rtl"] .md-body[dir="rtl"] {
+  direction: rtl;
+  text-align: start;
+}
+
 /* KaTeX sizes its output at 1.21em, which is too large next to body text here. */
 .md-body .katex {
   font-size: 1.1em;

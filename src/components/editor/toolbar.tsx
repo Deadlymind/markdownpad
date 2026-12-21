@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import {
   Bold,
   Code,
@@ -63,7 +65,7 @@ function Tool({ label, shortcut, onClick, children }: { label: string; shortcut?
       </TooltipTrigger>
       <TooltipContent>
         {label}
-        {shortcut && <kbd className="ml-2 font-mono text-[11px] opacity-70">{shortcut}</kbd>}
+        {shortcut && <kbd className="ms-2 font-mono text-[11px] opacity-70">{shortcut}</kbd>}
       </TooltipContent>
     </Tooltip>
   );
@@ -74,6 +76,7 @@ function Divider() {
 }
 
 export function Toolbar({ onAction, onImages }: Props) {
+  useLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const levels = [1, 2, 3, 4] as const;
 
@@ -93,8 +96,8 @@ export function Toolbar({ onAction, onImages }: Props) {
         <DropdownMenuContent align="start" className="w-48" onCloseAutoFocus={(event) => event.preventDefault()}>
           {levels.map((level) => (
             <DropdownMenuItem key={level} onSelect={() => onAction(`h${level}`)}>
-              <span className="font-heading font-semibold" style={{ fontSize: `${19 - level * 1.5}px` }}>
-                Heading {level}
+              <span translate="no" className="font-heading font-semibold" style={{ fontSize: `${19 - level * 1.5}px` }}>
+                {t(`Heading ${level}`)}
               </span>
               <DropdownMenuShortcut>Ctrl+Alt+{level}</DropdownMenuShortcut>
             </DropdownMenuItem>

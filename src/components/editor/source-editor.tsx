@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
+import { useLocale } from "@/use-locale";
 import { applyEdit, continueOnEnter, indentOnTab, offsetOfLine, type Edit, type EditorState } from "@/lib/editor/commands";
 import type { Match } from "@/lib/editor/find";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export type SourceEditorHandle = {
 type Props = {
   ref: Ref<SourceEditorHandle>;
   docId: string;
+  sample?: boolean;
   initialValue: string;
   fontSize: number;
   spellcheck: boolean;
@@ -42,7 +44,8 @@ type Props = {
 /** Caret and scroll position of each document, restored when it is opened again. */
 const positions = new Map<string, { start: number; end: number; scrollTop: number }>();
 
-export function SourceEditor({ ref, docId, initialValue, fontSize, spellcheck, measure, matches, activeMatch, revealToken, className, onChange, onCursor, onScroll, onKeyDown, onPaste }: Props) {
+export function SourceEditor({ ref, docId, sample, initialValue, fontSize, spellcheck, measure, matches, activeMatch, revealToken, className, onChange, onCursor, onScroll, onKeyDown, onPaste }: Props) {
+  const lang = useLocale();
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const metricsRef = useRef<LineMetrics>({ tops: [0], height: 0, lineHeight: 24 });
@@ -159,6 +162,18 @@ export function SourceEditor({ ref, docId, initialValue, fontSize, spellcheck, m
     [getState, apply, rebuild, onCursor],
   );
 
+  // Keep the native undo stack intact. Only untouched samples follow the UI language.
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    if (!sample || !area || area.value === initialValue) return;
+    const { selectionStart, selectionEnd, scrollTop } = area;
+    area.value = initialValue;
+    area.setSelectionRange(selectionStart, selectionEnd);
+    area.scrollTop = scrollTop;
+    rebuild();
+    onCursor(area.selectionStart, area.selectionEnd);
+  }, [sample, initialValue, onCursor, rebuild]);
+
   // Restore the caret and scroll position of this document, and remember them on the way out.
   useEffect(() => {
     const area = areaRef.current;
@@ -196,7 +211,7 @@ export function SourceEditor({ ref, docId, initialValue, fontSize, spellcheck, m
       cancelAnimationFrame(frame);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [rebuild, fontSize, measure]);
+  }, [rebuild, fontSize, measure, lang]);
 
   useEffect(() => {
     matchesRef.current = { matches, active: activeMatch };
@@ -245,7 +260,7 @@ export function SourceEditor({ ref, docId, initialValue, fontSize, spellcheck, m
       style={{ "--editor-font-size": `${fontSize}px`, "--editor-measure": measure ? `${measure}px` : "100%" } as React.CSSProperties}
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div ref={mirrorRef} className="editor-text editor-mirror" />
+        <div translate="no" ref={mirrorRef} className="editor-text editor-mirror" />
       </div>
       <textarea
         ref={areaRef}
