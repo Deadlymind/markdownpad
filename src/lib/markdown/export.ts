@@ -1,10 +1,21 @@
-import { locale, rtl, t } from "@/i18n";
-import type { ImageStore } from "@/lib/storage/images";
+import { locale, t } from "@/i18n";
+import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
+import type { ImageStore } from "@/lib/storage/images";
+import { directionOf, loadHighlighter, renderMarkdown, renderSlides } from "./engine";
 import { enhance } from "./enhance";
-import { loadHighlighter, renderMarkdown, type RenderOptions } from "./engine";
+import { deckHtml } from "./deck";
 import { sanitizeHtml } from "./sanitize";
 import { documentCss, exportPageCss } from "./styles";
+import { carriedFonts, withRealNames } from "./typeface";
+
+export type ExportOptions = {
+  theme: PreviewTheme;
+  math: boolean;
+  mermaid: boolean;
+  /** Null where no pictures are kept, as on the home page. */
+  images: ImageStore | null;
+};
 
 /** `[label]: attachment:id` */
 const DEFINITION_RE = /^([ ]{0,3}\[[^\]\n]+\]:[ \t]*)<?attachment:([a-z0-9-]+)>?/gim;
@@ -16,63 +27,74 @@ const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(da
 // data-rendered stays: the stylesheet greys out and shrinks any formula without it.
 const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
 
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/** A file name that is safe on Windows, macOS and Linux. */
-export function safeFileName(title: string): string {
-  const cleaned = title
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[. ]+$/, "")
-    .slice(0, 80);
-  return cleaned || t("document");
-}
-
-/**
- * The finished HTML of a document: sanitised, code highlighted, maths as MathML, diagrams as
- * inline SVG and local images inlined, so the result depends on nothing outside itself.
- */
-export async function renderDocumentHtml(source: string, options: RenderOptions, images: ImageStore): Promise<string> {
-  let result = renderMarkdown(source, options);
-  if (result.needsHighlighter) {
-    await loadHighlighter().catch(() => undefined);
-    result = renderMarkdown(source, options);
-  }
+/** Sanitised, code highlighted, maths as MathML, diagrams as inline SVG, pictures inside. */
+async function finish(html: string, { theme, images }: ExportOptions): Promise<string> {
   const root = document.createElement("div");
-  root.innerHTML = sanitizeHtml(result.html);
-  await enhance(root, { images, imageMode: "data", mathOutput: "mathml", mermaidTheme: "default", interactive: false });
+  root.innerHTML = sanitizeHtml(html);
+  await enhance(root, { images, imageMode: "data", mathOutput: "mathml", look: theme, dark: false, interactive: false });
   for (const el of root.querySelectorAll("*")) {
     for (const name of INTERNAL_ATTRIBUTES) el.removeAttribute(name);
   }
   return root.innerHTML;
 }
 
-/** Keep the raw English fragment, but retain language and reading direction when pasting a localized one. */
-export function clipboardHtml(bodyHtml: string): string {
-  if (locale() === "en") return bodyHtml;
-  return `<div lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}">${bodyHtml}</div>`;
+/** The finished HTML of a document. It depends on nothing outside itself but the stylesheet. */
+export async function renderDocumentHtml(source: string, options: ExportOptions): Promise<string> {
+  const reading = { math: options.math, mermaid: options.mermaid, bodyOnly: true };
+  let result = renderMarkdown(source, reading);
+  if (result.needsHighlighter) {
+    await loadHighlighter().catch(() => undefined);
+    result = renderMarkdown(source, reading);
+  }
+  return finish(result.html, options);
 }
 
-export function buildStandaloneHtml(title: string, bodyHtml: string, theme: PreviewTheme): string {
+/** The document as other programs like to have it pasted, and as plain text beside it. */
+export async function richText(source: string, options: ExportOptions): Promise<{ html: string; text: string }> {
+  return inlineStylesForClipboard(await renderDocumentHtml(source, options), directionOf(source));
+}
+
+/** A whole page in one file, typefaces included. */
+export async function standaloneHtml(title: string, source: string, options: ExportOptions): Promise<string> {
+  const body = await renderDocumentHtml(source, options);
+  const fonts = await carriedFonts(body, options.theme);
   return `<!DOCTYPE html>
-<html lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}">
+<html lang="${escapeHtml(locale())}" dir="${directionOf(source)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="MarkdownPad">
 <title>${escapeHtml(title)}</title>
-<style>${exportPageCss}${documentCss}</style>
+<style>${fonts}${exportPageCss}${documentCss}</style>
 </head>
 <body>
-<article class="md-body md-theme-${theme}">
-${bodyHtml}
+<article class="md-body md-theme-${options.theme}">
+${withRealNames(body)}
 </article>
 </body>
 </html>
 `;
+}
+
+export type FinishedSlide = { html: string; title: string; line: number; cover: boolean };
+
+export async function finishedSlides(source: string, options: ExportOptions): Promise<FinishedSlide[]> {
+  const reading = { math: options.math, mermaid: options.mermaid, bodyOnly: true };
+  let result = renderSlides(source, reading);
+  if (result.needsHighlighter) {
+    await loadHighlighter().catch(() => undefined);
+    result = renderSlides(source, reading);
+  }
+  const slides: FinishedSlide[] = [];
+  for (const slide of result.slides) slides.push({ ...slide, html: await finish(slide.html, options) });
+  return slides;
+}
+
+/** The slides in one file that shows itself: keys, taps, full screen, and one slide a page on paper. */
+export async function slidesHtml(title: string, source: string, options: ExportOptions): Promise<string> {
+  const slides = await finishedSlides(source, options);
+  const fonts = await carriedFonts(slides.map(({ html }) => html).join("\n"), options.theme);
+  return deckHtml({ title, fonts, theme: options.theme, language: locale(), direction: directionOf(source), slides: slides.map((slide) => ({ ...slide, html: withRealNames(slide.html) })) });
 }
 
 /**
@@ -123,17 +145,6 @@ export async function importMarkdown(source: string, images: ImageStore): Promis
   return source.replace(EMBEDDED_RE, (all, lead: string, url: string) => (ids.has(url) ? `${lead}attachment:${ids.get(url)}` : all));
 }
 
-export function downloadText(fileName: string, text: string, mime: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /**
  * Opens the browser's print dialog for a standalone HTML document, from a hidden frame, so only
  * the document is printed and none of the app around it. "Save as PDF" is a printer there.
@@ -158,7 +169,7 @@ export function printHtml(html: string, title: string): Promise<void> {
         reject(new Error("The print preview is not available"));
         return;
       }
-      const ready = Promise.all([...doc.images].map((img) => img.decode().catch(() => undefined)));
+      const ready = Promise.all([doc.fonts.ready, ...[...doc.images].map((img) => img.decode().catch(() => undefined))]);
       void ready.then(() => {
         // Browsers suggest the page title as the PDF file name.
         const previousTitle = document.title;
@@ -184,23 +195,6 @@ export function printHtml(html: string, title: string): Promise<void> {
     frame.srcdoc = html;
     document.body.append(frame);
   });
-}
-
-export async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return;
-  } catch {
-    // Fall through to the older API, which works without clipboard permission.
-  }
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-  document.body.append(area);
-  area.select();
-  const ok = document.execCommand("copy");
-  area.remove();
-  if (!ok) throw new Error("The browser blocked access to the clipboard");
 }
 
 /** Puts formatted content on the clipboard, with a plain-text alternative. */
@@ -251,7 +245,7 @@ const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
  * Email clients and word processors ignore stylesheets, so for "copy as rich text" the styling
  * that matters (tables, code, quotes) is written onto the elements themselves.
  */
-export function inlineStylesForClipboard(bodyHtml: string): { html: string; text: string } {
+function inlineStylesForClipboard(bodyHtml: string, direction: "ltr" | "rtl"): { html: string; text: string } {
   const root = document.createElement("div");
   root.innerHTML = bodyHtml;
   const style = (selector: string, css: string) => {
@@ -260,7 +254,7 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
   style("table", "border-collapse:collapse;margin:0 0 16px");
   for (const cell of root.querySelectorAll<HTMLElement>("th, td")) {
     const align = cell.style.textAlign;
-    cell.setAttribute("style", `border:1px solid #d1d9e0;padding:6px 12px;text-align:${align || (rtl() ? "right" : "left")}${cell.tagName === "TH" ? ";background:#f6f8fa;font-weight:600" : ""}`);
+    cell.setAttribute("style", `border:1px solid #d1d9e0;padding:6px 12px;text-align:${align || (direction === "rtl" ? "right" : "left")}${cell.tagName === "TH" ? ";background:#f6f8fa;font-weight:600" : ""}`);
   }
   style("pre", `direction:ltr;text-align:left;background:#f6f8fa;border:1px solid #e3e8ee;border-radius:6px;padding:12px 14px;font-family:${MONO};font-size:13px;line-height:1.5;white-space:pre-wrap`);
   style(":not(pre) > code", `background:#eff1f3;border-radius:4px;padding:1px 5px;font-family:${MONO};font-size:0.9em`);
@@ -276,6 +270,8 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
     box.replaceWith(document.createTextNode(box.checked ? "☑ " : "☐ "));
   }
   for (const list of root.querySelectorAll<HTMLElement>("ul.contains-task-list")) list.setAttribute("style", "list-style:none;padding-inline-start:8px");
+  // Links that only work inside the page, such as the way back from a footnote.
+  for (const back of root.querySelectorAll(".footnote-backref")) back.remove();
   for (const el of root.querySelectorAll("[class]")) el.removeAttribute("class");
 
   // innerText needs the element to be laid out to produce line breaks.
@@ -284,6 +280,6 @@ export function inlineStylesForClipboard(bodyHtml: string): { html: string; text
   const text = root.innerText;
   root.remove();
   root.removeAttribute("style");
-  const html = `<div lang="${escapeHtml(locale())}" dir="${rtl() ? "rtl" : "ltr"}" style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2328">${root.innerHTML}</div>`;
+  const html = `<div lang="${escapeHtml(locale())}" dir="${direction}" style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2328">${root.innerHTML}</div>`;
   return { html, text };
 }

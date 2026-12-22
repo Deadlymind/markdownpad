@@ -1,25 +1,21 @@
 import type { Metadata } from "next";
-import { ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description:
-    "MarkdownPad stores your documents and images in your own browser. No uploads, no accounts, no database and no tracking.",
+  description: "MarkdownPad stores your documents and images in your own browser. No uploads, no accounts, no database and no tracking.",
   alternates: { canonical: "/privacy/" },
 };
 
 const sections: { title: string; body: string[] }[] = [
   {
     title: "The short version",
-    body: [
-      "MarkdownPad never receives what you write. The editor, the preview and every export run inside your own browser tab. We have no servers that process documents, no database and no user accounts.",
-    ],
+    body: ["MarkdownPad never receives what you write. The editor, the preview and every export run inside your own browser tab. We have no servers that process documents, no database and no user accounts."],
   },
   {
     title: "Where your documents live",
     body: [
-      "Documents and the images you paste or drop into them are saved in your browser's own storage (IndexedDB) on your device, so they are still there when you come back. They are tied to this browser on this device: they do not sync anywhere, and other websites cannot read them.",
-      "You can delete a document from the sidebar at any time. Clearing the site data for MarkdownPad in your browser settings removes everything at once. Images that are no longer used by any document are removed automatically.",
+      "Documents, their earlier versions and the images you paste or drop into them are saved in your browser's own storage (IndexedDB) on your device, so they are still there when you come back. They are tied to this browser on this device: they do not sync anywhere, and other websites cannot read them.",
+      "You can delete a document from the list of documents at any time; its earlier versions go with it. Clearing the site data for MarkdownPad in your browser settings removes everything at once. Images that are no longer used by any document are removed automatically.",
     ],
   },
   {
@@ -31,9 +27,7 @@ const sections: { title: string; body: string[] }[] = [
   },
   {
     title: "Cookies and local storage",
-    body: [
-      "MarkdownPad does not use tracking or advertising cookies. Your browser remembers your language, theme, editor settings and the last document you opened on this device.",
-    ],
+    body: ["MarkdownPad does not use tracking or advertising cookies. Your browser remembers your language, theme, editor settings and the last document you opened on this device."],
   },
   {
     title: "Content from the web inside your documents",
@@ -44,15 +38,15 @@ const sections: { title: string; body: string[] }[] = [
   },
   {
     title: "Clipboard and files",
-    body: [
-      "Pasting only hands MarkdownPad what you paste. The copy buttons write to the clipboard when you press them; the clipboard is never read in the background. Files you open are read by your browser and are not changed or uploaded.",
-    ],
+    body: ["Pasting only hands MarkdownPad what you paste. The copy buttons write to the clipboard when you press them; the clipboard is never read in the background. Files you open are read by your browser and are not changed or uploaded."],
+  },
+  {
+    title: "Other Loadout apps",
+    body: ["When you send a document to another Loadout app, it goes from this tab to that one, inside your browser. No server is involved."],
   },
   {
     title: "Third parties",
-    body: [
-      "No third-party analytics, advertising or tracking scripts are loaded. The open-source libraries that render Markdown, maths, diagrams and code highlighting are bundled with the site and run locally.",
-    ],
+    body: ["No third-party analytics, advertising or tracking scripts are loaded. The open-source libraries that render Markdown, maths, diagrams and code highlighting are bundled with the site and run locally."],
   },
   {
     title: "Changes to this policy",
@@ -62,29 +56,30 @@ const sections: { title: string; body: string[] }[] = [
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
-      <p className="font-mono text-sm text-brand-ink"># Privacy</p>
-      <h1 className="mt-2 text-5xl font-medium tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
-      <div className="mt-8 flex items-start gap-3 rounded-xl border border-brand bg-brand-soft p-5">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-ink" />
-        <p className="text-[15px]">
-          <strong>Your writing stays on your device.</strong> MarkdownPad has no backend: it cannot see, store or share your
-          documents.
+    <div className="folio">
+      <header className="folio-row folio-head">
+        <p className="folio-typed" aria-hidden="true">
+          Privacy
         </p>
-      </div>
-      <div className="mt-10 space-y-10">
-        {sections.map((s) => (
-          <section key={s.title}>
-            <h2 className="text-2xl font-medium tracking-tight">{s.title}</h2>
-            <div className="mt-3 space-y-3 leading-relaxed text-muted-foreground">
-              {s.body.map((p) => (
-                <p key={p}>{p}</p>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+        <div>
+          <h1>Your writing stays on your device.</h1>
+          <p>MarkdownPad has no backend: it cannot see, store or share your documents.</p>
+        </div>
+      </header>
+      {sections.map(({ title, body }) => (
+        <section key={title} className="folio-row">
+          <h2>{title}</h2>
+          <div className="folio-text">
+            {body.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </div>
+        </section>
+      ))}
+      <p className="folio-row folio-note">
+        <span />
+        <span>Last updated: December 22, 2026</span>
+      </p>
     </div>
   );
 }

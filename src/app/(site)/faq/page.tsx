@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
 
 export const metadata: Metadata = {
@@ -15,39 +12,39 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: faqs.map((f) => ({
-    "@type": "Question",
-    name: f.q,
-    acceptedAnswer: { "@type": "Answer", text: f.a },
-  })),
+  mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
 };
 
 export default function FaqPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
+    <div className="folio">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <p className="font-mono text-sm text-brand-ink"># FAQ</p>
-      <h1 className="mt-2 text-5xl font-medium tracking-tight">Frequently asked questions</h1>
-      <p className="mt-4 text-lg text-muted-foreground">How MarkdownPad stores, renders and exports your writing.</p>
-      <Accordion type="single" collapsible defaultValue="item-0" className="mt-10 rounded-xl border bg-card px-5">
-        {faqs.map((f, i) => (
-          <AccordionItem key={f.q} value={`item-${i}`}>
-            <AccordionTrigger className="text-base">{f.q}</AccordionTrigger>
-            <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground">{f.a}</AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
-      <div className="mt-12 flex flex-col items-start gap-3 rounded-xl border bg-paper p-6 sm:flex-row sm:items-center sm:justify-between">
+      <header className="folio-row folio-head">
+        <p className="folio-typed" aria-hidden="true">
+          FAQ
+        </p>
         <div>
-          <div className="font-medium">Rather see it than read about it?</div>
-          <div className="text-sm text-muted-foreground">The sample document shows every feature in one page.</div>
+          <h1>Frequently asked questions</h1>
+          <p>How MarkdownPad stores, renders and exports your writing.</p>
         </div>
-        <Button asChild>
-          <Link href="/editor/?sample=1">
-            Open the sample <ArrowRight />
+      </header>
+      {faqs.map(({ q, a }) => (
+        <section key={q} className="folio-row">
+          <h2>{q}</h2>
+          <div className="folio-text">
+            <p>{a}</p>
+          </div>
+        </section>
+      ))}
+      <section className="folio-row">
+        <h2>Rather see it than read about it?</h2>
+        <div className="folio-text">
+          <p>The sample document shows every feature in one page.</p>
+          <Link href="/editor/?sample=1" className="btn primary">
+            Open the sample
           </Link>
-        </Button>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

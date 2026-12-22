@@ -2,6 +2,7 @@ import { Database, newId, type StoredDoc } from "./db";
 import { ImageStore } from "./images";
 import { locale, t } from "@/i18n";
 import { SAMPLE_TITLE, sampleMarkdown, localizedSample } from "@/lib/markdown/sample";
+import { deriveTitle } from "@/lib/title";
 
 export type Doc = StoredDoc;
 
@@ -18,26 +19,6 @@ export type DocState = {
 const ACTIVE_KEY = "markdownpad:active-doc";
 const SAVE_DELAY = 400;
 const INITIAL: DocState = { ready: false, persistent: true, docs: [], activeId: null };
-
-/** The first heading, or failing that the first line of text, as a document title. */
-export function deriveTitle(content: string): string {
-  const lines = content.split("\n", 40);
-  let fallback = "";
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    const heading = /^#{1,6}\s+(.+?)\s*#*$/.exec(line);
-    const text = (heading ? heading[1] : line)
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/[*_`~>#]/g, "")
-      .trim();
-    if (!text) continue;
-    if (heading) return text.slice(0, 80);
-    if (!fallback) fallback = text.slice(0, 80);
-  }
-  return fallback || t("Untitled");
-}
 
 function sortDocs(docs: Doc[]): Doc[] {
   return [...docs].sort((a, b) => b.updatedAt - a.updatedAt);

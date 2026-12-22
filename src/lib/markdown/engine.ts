@@ -2,12 +2,15 @@ import createMarkdownIt from "markdown-it";
 import type { MarkdownIt, StateBlock, StateCore, StateInline, Token } from "markdown-it";
 import footnote from "markdown-it-footnote";
 import type { HLJSApi } from "highlight.js";
+import { frontMatterEnd } from "../live/signs";
 
 export type Heading = { level: number; text: string; slug: string; line: number };
 
 export type RenderOptions = {
   math: boolean;
   mermaid: boolean;
+  /** Leave the front matter out, as exports do. */
+  bodyOnly?: boolean;
   /** Not read by the renderer. Callers that memoise results change it when the highlighter has loaded. */
   revision?: number;
 };
@@ -20,6 +23,17 @@ export type RenderResult = {
   needsHighlighter: boolean;
 };
 
+/** One part of a document between two rules. */
+export type Slide = {
+  /** Unsanitised, like `RenderResult.html`. */
+  html: string;
+  /** The first source line of the slide. */
+  line: number;
+  title: string;
+  /** Nothing but a heading and a few words: set larger. */
+  cover: boolean;
+};
+
 type Env = { headings: Heading[]; options: RenderOptions; needsHighlighter: boolean };
 
 // --- Syntax highlighting (loaded on demand) -------------------------------------------------
@@ -29,9 +43,16 @@ let hljsLoading: Promise<void> | null = null;
 
 /** Loads highlight.js with its common languages. Resolves once code can be highlighted. */
 export function loadHighlighter(): Promise<void> {
-  hljsLoading ??= import("highlight.js/lib/common").then((mod) => {
-    hljs = mod.default;
-  });
+  hljsLoading ??= import("highlight.js/lib/common").then(
+    (mod) => {
+      hljs = mod.default;
+    },
+    (error: unknown) => {
+      // Offline, perhaps. The next block of code asks again.
+      hljsLoading = null;
+      throw error;
+    },
+  );
   return hljsLoading;
 }
 
@@ -179,7 +200,9 @@ function annotate(state: StateCore): void {
         const checked = match[1] !== " ";
         first.content = first.content.slice(match[0].length);
         const box = new state.Token("html_inline", "", 0);
-        box.content = `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}> `;
+        // The box has no label of its own: the words of its item say what it is for.
+        const label = inlineText(token).slice(0, 120);
+        box.content = `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}${label ? ` aria-label="${state.md.utils.escapeHtml(label)}"` : ""}> `;
         token.children.unshift(box);
         const item = tokens[i - 2];
         item.attrJoin("class", "task-list-item");
@@ -258,13 +281,83 @@ function build(math: boolean): MarkdownIt {
 
 const parsers = new Map<boolean, MarkdownIt>();
 
-export function renderMarkdown(source: string, options: RenderOptions): RenderResult {
-  let md = parsers.get(options.math);
+function parserFor(math: boolean): MarkdownIt {
+  let md = parsers.get(math);
   if (!md) {
-    md = build(options.math);
-    parsers.set(options.math, md);
+    md = build(math);
+    parsers.set(math, md);
   }
-  const env: Env = { headings: [], options, needsHighlighter: false };
-  const html = md.render(source, env);
+  return md;
+}
+
+const newEnv = (options: RenderOptions): Env => ({ headings: [], options, needsHighlighter: false });
+
+/**
+ * Takes the front matter ("title: …" between two rows of dashes) off the top. Its lines are
+ * emptied rather than removed, so every other line keeps its number.
+ */
+export function splitFrontMatter(source: string): { front: [name: string, value: string][]; body: string } {
+  if (!source.startsWith("---")) return { front: [], body: source };
+  const lines = source.split("\n");
+  const end = frontMatterEnd(lines);
+  if (end === 0) return { front: [], body: source };
+  const front: [string, string][] = [];
+  for (const line of lines.slice(1, end)) {
+    const entry = /^([^\s#:][^:]*):\s*(.*)$/.exec(line);
+    const item = /^\s*-?\s*(.+)$/.exec(line);
+    if (entry) front.push([entry[1].trim(), entry[2].trim().replace(/^(["'])(.*)\1$/, "$2")]);
+    else if (item && front.length > 0 && !line.trimStart().startsWith("#")) {
+      const last = front[front.length - 1];
+      last[1] = last[1] ? `${last[1]}, ${item[1].trim()}` : item[1].trim();
+    }
+  }
+  return { front, body: [...lines.slice(0, end + 1).map(() => ""), ...lines.slice(end + 1)].join("\n") };
+}
+
+export function renderMarkdown(source: string, options: RenderOptions): RenderResult {
+  const md = parserFor(options.math);
+  const env = newEnv(options);
+  const { front, body } = splitFrontMatter(source);
+  const escape = md.utils.escapeHtml;
+  const head = front.length && !options.bodyOnly ? `<dl class="md-front" data-line="0">${front.map(([name, value]) => `<dt>${escape(name)}</dt><dd>${escape(value)}</dd>`).join("")}</dl>\n` : "";
+  const html = head + md.render(body, env);
   return { html, headings: env.headings, needsHighlighter: env.needsHighlighter };
+}
+
+/**
+ * Cuts a document into slides at every row of dashes that stands on its own. The document is read
+ * as a whole first, so a link or a footnote defined on another slide still works.
+ */
+export function renderSlides(source: string, options: RenderOptions): { slides: Slide[]; needsHighlighter: boolean } {
+  const md = parserFor(options.math);
+  const env = newEnv(options);
+  const tokens = md.parse(splitFrontMatter(source).body, env);
+  const groups: { line: number; tokens: Token[] }[] = [{ line: 0, tokens: [] }];
+  for (const token of tokens) {
+    if (token.type === "hr" && token.level === 0 && token.markup.startsWith("-")) groups.push({ line: token.map?.[1] ?? 0, tokens: [] });
+    else groups[groups.length - 1].tokens.push(token);
+  }
+  const slides = groups
+    .filter((group) => group.tokens.length > 0)
+    .map((group): Slide => {
+      const blocks = group.tokens.filter((token) => token.level === 0 && token.nesting >= 0);
+      const heading = group.tokens.findIndex((token) => token.type === "heading_open");
+      const words = group.tokens.find((token, index) => token.type === "inline" && index > heading);
+      return {
+        html: md.renderer.render(group.tokens, md.options, env),
+        line: blocks[0]?.map?.[0] ?? group.line,
+        title: inlineText(words),
+        cover: blocks.length <= 3 && blocks.some((token) => token.tag === "h1") && blocks.every((token) => token.type === "heading_open" || token.type === "paragraph_open"),
+      };
+    });
+  return { slides, needsHighlighter: env.needsHighlighter };
+}
+
+/** The direction most letters of a text run in, or `otherwise` when it has none. */
+export function directionOf(text: string, otherwise: "ltr" | "rtl" = "ltr"): "ltr" | "rtl" {
+  const sample = text.slice(0, 20_000);
+  const all = sample.match(/\p{L}/gu)?.length ?? 0;
+  if (all === 0) return otherwise;
+  const rtl = sample.match(/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/gu)?.length ?? 0;
+  return rtl * 2 > all ? "rtl" : "ltr";
 }

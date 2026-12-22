@@ -1,59 +1,49 @@
-import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, JetBrains_Mono, Newsreader } from "next/font/google";
-import { ThemeProvider } from "@/components/site/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Courier_Prime, Hanken_Grotesk, Literata } from "next/font/google";
+import type { ReactNode } from "react";
+import { Shell } from "@/components/site/shell";
+import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
+import { LanguageRuntime } from "./language";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
-const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], style: ["normal", "italic"] });
+/* What is typed, what is printed, and the words on the controls. */
+const literata = Literata({ variable: "--font-literata", subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], display: "swap" });
+const courier = Courier_Prime({ variable: "--font-courier", subsets: ["latin"], weight: "400", display: "swap" });
+const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], display: "swap" });
+
+const title = `${siteConfig.name} — ${siteConfig.tagline}`;
+const picture = { url: "/social/en.png", width: 1200, height: 630, alt: title };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
-  title: {
-    default: `${siteConfig.name} — ${siteConfig.tagline}`,
-    template: `%s · ${siteConfig.name}`,
-  },
+  title: { default: title, template: `%s · ${siteConfig.name}` },
   description: siteConfig.description,
   keywords: siteConfig.keywords,
   applicationName: siteConfig.name,
   alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "MarkdownPad — free online Markdown editor with live preview" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    images: ["/og.png"],
-  },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph: { type: "website", siteName: siteConfig.name, title, description: siteConfig.description, url: "/", images: [picture] },
+  twitter: { card: "summary_large_image", title, description: siteConfig.description, images: [picture] },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fdfcf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#12110f" },
+    { media: "(prefers-color-scheme: light)", color: "#e6f3f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f1c22" },
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${jetbrains.variable} ${newsreader.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="bottom-right" richColors closeButton />
-        </ThemeProvider>
+    <html lang="en" suppressHydrationWarning className={`${literata.variable} ${courier.variable} ${hanken.variable}`}>
+      <body>
+        <Arrive />
+        <a className="skip" href="#content">
+          Skip to the content
+        </a>
+        <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>
     </html>
