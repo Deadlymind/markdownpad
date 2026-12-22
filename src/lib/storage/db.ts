@@ -1,6 +1,10 @@
 /**
- * A very small promise wrapper around IndexedDB. When the browser refuses it, as some private
- * windows do, everything is kept in memory instead and the page says that it will not last.
+ * A very small promise wrapper around IndexedDB. Two object stores:
+ *  - `docs`   one record per document
+ *  - `images` pasted or dropped images, kept as Blobs and referenced from Markdown as `attachment:<id>`
+ *
+ * If IndexedDB is unavailable (some private modes), everything falls back to memory and the
+ * UI tells the user that documents will not survive a reload.
  */
 
 export type StoredDoc = {
@@ -8,11 +12,9 @@ export type StoredDoc = {
   title: string;
   /** While true, the title follows the first heading of the document. */
   autoTitle: boolean;
-  /** Only the untouched, built-in document may follow the language of the page. */
+  /** Only the pristine, built-in walkthrough may follow the UI language. */
   sample?: boolean;
   content: string;
-  /** The folder it is kept in. A folder is there as long as something is in it. */
-  folder?: string;
   createdAt: number;
   updatedAt: number;
 };
@@ -25,28 +27,26 @@ export type StoredImage = {
   createdAt: number;
 };
 
-const VERSION = 1;
+const DB_NAME = "markdownpad";
+const DB_VERSION = 1;
 
-/** The stores of a database, each with the names of its indexes. */
-type Plan = Readonly<Record<string, readonly string[]>>;
+type StoreName = "docs" | "images";
 
-function open(name: string, plan: Plan): Promise<IDBDatabase> {
+function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") {
       reject(new Error("IndexedDB is not available"));
       return;
     }
-    const request = indexedDB.open(name, VERSION);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      for (const [store, indexes] of Object.entries(plan)) {
-        if (db.objectStoreNames.contains(store)) continue;
-        const made = db.createObjectStore(store, { keyPath: "id" });
-        for (const index of indexes) made.createIndex(index, index);
-      }
+      if (!db.objectStoreNames.contains("docs")) db.createObjectStore("docs", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("images")) db.createObjectStore("images", { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open the database"));
+    request.onblocked = () => reject(new Error("The database is blocked by another tab"));
   });
 }
 
@@ -57,141 +57,68 @@ function wrap<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Item = { id: string };
-/** What can be done to the items of one store, in the database and in memory alike. */
-type Shelf = { put: (item: Item) => unknown; delete: (id: string) => unknown; clear: () => unknown };
-
-export class Database<Name extends string> {
-  private readonly name: string;
-  private readonly plan: Readonly<Record<Name, readonly string[]>>;
-  private readonly memory = new Map<Name, Map<string, Item>>();
+export class Database {
   private db: IDBDatabase | null = null;
-  private opening: Promise<void> | null = null;
-  /** False when everything is only in memory. */
+  private memory: Record<StoreName, Map<string, unknown>> = { docs: new Map(), images: new Map() };
+  /** False when the app is running on the in-memory fallback. */
   persistent = false;
 
-  constructor(name: string, plan: Readonly<Record<Name, readonly string[]>>) {
-    this.name = name;
-    this.plan = plan;
-  }
-
-  init(): Promise<void> {
-    this.opening ??= open(this.name, this.plan).then(
-      (db) => {
-        this.db = db;
-        this.persistent = true;
-        // A phone that needs memory closes databases of pages in the background. The next use opens it again.
-        const forget = () => {
-          this.db = null;
-          this.opening = null;
-        };
-        db.onclose = forget;
-        db.onversionchange = () => {
-          db.close();
-          forget();
-        };
-      },
-      (error: unknown) => {
-        // Refused from the start, everything goes on in memory. Later it is a change that could not be saved.
-        if (!this.persistent) return;
-        this.opening = null;
-        throw error;
-      },
-    );
-    return this.opening;
-  }
-
-  /** A database that opens but cannot be read is as good as none: everything goes on in memory. */
-  giveUp(): void {
-    this.db?.close();
-    this.db = null;
-    this.persistent = false;
-    this.opening = Promise.resolve();
-  }
-
-  private kept(name: Name): Map<string, Item> {
-    let items = this.memory.get(name);
-    if (!items) {
-      items = new Map();
-      this.memory.set(name, items);
-    }
-    return items;
-  }
-
-  /** Null when everything is in memory. */
-  private async begin(name: Name, mode: IDBTransactionMode): Promise<IDBTransaction | null> {
-    await this.init();
+  async init(): Promise<void> {
     try {
-      return this.db?.transaction(name, mode) ?? null;
+      this.db = await open();
+      this.persistent = true;
     } catch {
-      // The browser has closed the connection without a word. It is opened again, once.
-      this.opening = null;
-      await this.init();
-      return this.db?.transaction(name, mode) ?? null;
+      this.db = null;
+      this.persistent = false;
     }
   }
 
-  private async store(name: Name): Promise<IDBObjectStore | null> {
-    return (await this.begin(name, "readonly"))?.objectStore(name) ?? null;
+  private store(name: StoreName, mode: IDBTransactionMode): IDBObjectStore | null {
+    if (!this.db) return null;
+    return this.db.transaction(name, mode).objectStore(name);
   }
 
-  /**
-   * Changes items in one go: all of it is stored, or nothing. It is done when the browser says so for the
-   * whole, because a full disk shows only at the very end.
-   */
-  private async change(name: Name, work: (shelf: Shelf) => void): Promise<void> {
-    const transaction = await this.begin(name, "readwrite");
-    if (!transaction) {
-      const items = this.kept(name);
-      work({ put: (item) => items.set(item.id, item), delete: (id) => items.delete(id), clear: () => items.clear() });
+  async all<T>(name: StoreName): Promise<T[]> {
+    const store = this.store(name, "readonly");
+    if (!store) return [...this.memory[name].values()] as T[];
+    return (await wrap(store.getAll())) as T[];
+  }
+
+  async keys(name: StoreName): Promise<string[]> {
+    const store = this.store(name, "readonly");
+    if (!store) return [...this.memory[name].keys()];
+    return (await wrap(store.getAllKeys())) as string[];
+  }
+
+  async get<T>(name: StoreName, id: string): Promise<T | undefined> {
+    const store = this.store(name, "readonly");
+    if (!store) return this.memory[name].get(id) as T | undefined;
+    return (await wrap(store.get(id))) as T | undefined;
+  }
+
+  async put(name: StoreName, value: { id: string }): Promise<void> {
+    const store = this.store(name, "readwrite");
+    if (!store) {
+      this.memory[name].set(value.id, value);
       return;
     }
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error ?? new Error("The database gave up"));
-      work(transaction.objectStore(name));
-      // Otherwise the browser waits for the page before it stores anything, and a page that is closing never answers.
-      transaction.commit?.();
-    });
+    await wrap(store.put(value));
   }
 
-  async all<T extends Item>(name: Name): Promise<T[]> {
-    const store = await this.store(name);
-    return store ? ((await wrap(store.getAll())) as T[]) : ([...this.kept(name).values()] as T[]);
-  }
-
-  /** Every item whose `index` has this value. */
-  async where<T extends Item>(name: Name, index: string & keyof T, value: string): Promise<T[]> {
-    const store = await this.store(name);
-    return store ? ((await wrap(store.index(index).getAll(value))) as T[]) : ([...this.kept(name).values()] as T[]).filter((item) => item[index] === value);
-  }
-
-  async get<T extends Item>(name: Name, id: string): Promise<T | undefined> {
-    const store = await this.store(name);
-    return store ? ((await wrap(store.get(id))) as T | undefined) : (this.kept(name).get(id) as T | undefined);
-  }
-
-  async put(name: Name, ...items: readonly Item[]): Promise<void> {
-    if (items.length > 0) await this.change(name, (shelf) => items.forEach((item) => shelf.put(item)));
-  }
-
-  async delete(name: Name, ...ids: readonly string[]): Promise<void> {
-    if (ids.length > 0) await this.change(name, (shelf) => ids.forEach((id) => shelf.delete(id)));
-  }
-
-  clear(name: Name): Promise<void> {
-    return this.change(name, (shelf) => shelf.clear());
+  async delete(name: StoreName, id: string): Promise<void> {
+    const store = this.store(name, "readwrite");
+    if (!store) {
+      this.memory[name].delete(id);
+      return;
+    }
+    await wrap(store.delete(id));
   }
 }
-
-/** The documents, and the pictures they refer to as `attachment:<id>`. */
-export const openLibrary = () => new Database("markdownpad", { docs: [], images: [] });
-export type Library = ReturnType<typeof openLibrary>;
 
 export function newId(): string {
   const bytes = new Uint8Array(9);
   crypto.getRandomValues(bytes);
   let id = "";
-  for (const byte of bytes) id += (byte % 36).toString(36);
+  for (const b of bytes) id += (b % 36).toString(36);
   return id;
 }

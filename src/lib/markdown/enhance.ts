@@ -1,5 +1,4 @@
 import { locale, t } from "@/i18n";
-import type { PreviewTheme } from "@/lib/settings";
 import type { ImageStore } from "@/lib/storage/images";
 import { ATTACHMENT_SCHEME } from "@/lib/storage/images";
 
@@ -10,15 +9,12 @@ import { ATTACHMENT_SCHEME } from "@/lib/storage/images";
  */
 
 export type EnhanceOptions = {
-  /** Null where there are no stored images, as on the home page. */
-  images: ImageStore | null;
+  images: ImageStore;
   /** `object` uses blob URLs (the live preview); `data` inlines the bytes (exports). */
   imageMode: "object" | "data";
-  /** HTML looks the same everywhere but needs the KaTeX stylesheet. MathML stands by itself, for the clipboard. */
+  /** HTML output needs the KaTeX stylesheet; MathML is self-contained and is used for exports. */
   mathOutput: "htmlAndMathml" | "mathml";
-  /** Diagrams are drawn in the colours and the typeface of the page they stand on. */
-  look: PreviewTheme;
-  dark: boolean;
+  mermaidTheme: "default" | "dark";
   /** Whether task-list checkboxes can be ticked. */
   interactive: boolean;
 };
@@ -31,54 +27,26 @@ let katexLoading: Promise<Katex> | null = null;
 const mathCache = new Map<string, string>();
 
 let mermaidLoading: Promise<Mermaid> | null = null;
-let mermaidStyle: string | null = null;
+let mermaidTheme: string | null = null;
 let mermaidQueue: Promise<unknown> = Promise.resolve();
 let mermaidCounter = 0;
 type Diagram = { svg: string } | { error: string };
-const OFFLINE = "The part that draws diagrams could not be loaded. Check your connection and edit the diagram to try again.";
 const diagramCache = new Map<string, Diagram>();
-/** The last drawing shown at each place, kept on screen while a new one is prepared. */
+/** The last drawing shown in each diagram position, kept on screen while a new one is prepared. */
 const lastDiagrams = new WeakMap<HTMLElement, string[]>();
 
-// A library that could not be fetched is asked for again next time, not given up on.
 function loadKatex(): Promise<Katex> {
-  katexLoading ??= import("katex").then(
-    (mod) => {
-      katex = mod.default;
-      return mod.default;
-    },
-    (error: unknown) => {
-      katexLoading = null;
-      throw error;
-    },
-  );
+  katexLoading ??= import("katex").then((mod) => {
+    katex = mod.default;
+    return mod.default;
+  });
   return katexLoading;
 }
 
 function loadMermaid(): Promise<Mermaid> {
-  mermaidLoading ??= import("mermaid").then(
-    (mod) => mod.default,
-    (error: unknown) => {
-      mermaidLoading = null;
-      throw error;
-    },
-  );
+  mermaidLoading ??= import("mermaid").then((mod) => mod.default);
   return mermaidLoading;
 }
-
-const typefaces: Record<PreviewTheme, string> = { serif: "--font-literata", github: "", compact: "--font-hanken" };
-
-/** The family names behind a page theme, as this page knows them. */
-function typefaceOf(look: PreviewTheme): string {
-  const known = typefaces[look] ? getComputedStyle(document.documentElement).getPropertyValue(typefaces[look]).trim() : "";
-  const generic = look === "serif" ? "Georgia, serif" : "system-ui, sans-serif";
-  return known ? `${known}, ${generic}` : generic;
-}
-
-const diagramColours = (dark: boolean) =>
-  dark
-    ? { darkMode: true, background: "#16272f", primaryColor: "#1f3a46", primaryTextColor: "#e4eff3", primaryBorderColor: "#6cc7e6", lineColor: "#a2b8c2", textColor: "#e4eff3", secondaryColor: "#1b323d", tertiaryColor: "#16272f", edgeLabelBackground: "#16272f", noteBkgColor: "#1b323d", noteTextColor: "#e4eff3", noteBorderColor: "#35505d" }
-    : { darkMode: false, background: "#ffffff", primaryColor: "#e6f3f8", primaryTextColor: "#16242b", primaryBorderColor: "#00729c", lineColor: "#16242b", textColor: "#16242b", secondaryColor: "#f4fafc", tertiaryColor: "#ffffff", edgeLabelBackground: "#ffffff", noteBkgColor: "#eff6f9", noteTextColor: "#16242b", noteBorderColor: "#c3d5dd" };
 
 function formulaError(message: string): string {
   const label = t("Could not typeset this formula");
@@ -114,10 +82,8 @@ function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathO
   el.dataset.rendered = "true";
 }
 
-const diagramKey = (code: string, look: PreviewTheme, dark: boolean) => `${look}|${dark}|${code}`;
-
-async function drawDiagram(code: string, look: PreviewTheme, dark: boolean): Promise<Diagram> {
-  const key = diagramKey(code, look, dark);
+async function drawDiagram(code: string, theme: EnhanceOptions["mermaidTheme"]): Promise<Diagram> {
+  const key = `${theme}|${code}`;
   const cached = diagramCache.get(key);
   if (cached) return cached;
   // Mermaid keeps global configuration, so diagrams are drawn one at a time.
@@ -125,18 +91,11 @@ async function drawDiagram(code: string, look: PreviewTheme, dark: boolean): Pro
     const again = diagramCache.get(key);
     if (again) return again;
     let result: Diagram;
-    let mermaid: Mermaid;
     try {
-      mermaid = await loadMermaid();
-    } catch {
-      // Not remembered: the next look at this diagram tries again.
-      return { error: OFFLINE };
-    }
-    try {
-      const style = `${look}|${dark}`;
-      if (mermaidStyle !== style) {
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: "base", fontFamily: typefaceOf(look), themeVariables: diagramColours(dark) });
-        mermaidStyle = style;
+      const mermaid = await loadMermaid();
+      if (mermaidTheme !== theme) {
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme });
+        mermaidTheme = theme;
       }
       const { svg } = await mermaid.render(`md-mermaid-${++mermaidCounter}`, code);
       result = { svg };
@@ -158,12 +117,6 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   el.dataset.rendered = "true";
   if ("svg" in diagram) {
     el.innerHTML = diagram.svg;
-    // A picture without a name says nothing to a screen reader, so it is called by its own words.
-    const svg = el.querySelector("svg");
-    if (svg && !svg.hasAttribute("aria-labelledby")) {
-      const words = [...svg.querySelectorAll("text, foreignObject")].map((label) => label.textContent?.trim() ?? "").filter(Boolean);
-      svg.setAttribute("aria-label", words.join(", ").slice(0, 300) || t("Diagram"));
-    }
     return;
   }
   el.replaceChildren();
@@ -172,8 +125,7 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   const first = diagram.error.split("\n")[0];
   const line = /(?:parse|lexical|syntax) error on line (\d+)/i.exec(first)?.[1];
   let detail = first;
-  if (diagram.error === OFFLINE) detail = t(OFFLINE);
-  else if (locale() !== "en") {
+  if (locale() !== "en") {
     if (line) detail = t("Parse error on line {line}", { line: Number(line).toLocaleString(locale()) });
     else if (/no diagram type|unknown diagram/i.test(first)) detail = t("Check the diagram type on the first line.");
     else detail = t("Could not draw this diagram");
@@ -197,11 +149,6 @@ function markMissing(img: HTMLImageElement) {
   img.alt = `${t("Missing image")}${img.alt ? `: ${img.alt}` : ""}`;
 }
 
-/** Remembers the drawings that came with the page, so that the first change to one does not blank it. */
-export function keepDrawings(root: HTMLElement): void {
-  if (!lastDiagrams.has(root)) lastDiagrams.set(root, [...root.querySelectorAll(".md-mermaid")].map((drawing) => drawing.querySelector("svg")?.outerHTML ?? ""));
-}
-
 /**
  * Enhances `root` in place. Everything already cached is applied before this function first
  * yields, so a re-render of an unchanged formula or diagram does not flicker. The returned
@@ -214,18 +161,17 @@ export function enhance(root: HTMLElement, options: EnhanceOptions): Promise<voi
     for (const box of root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) box.setAttribute("disabled", "");
   }
 
-  const { images } = options;
-  for (const img of images ? root.querySelectorAll<HTMLImageElement>("img") : []) {
+  for (const img of root.querySelectorAll<HTMLImageElement>("img")) {
     const id = attachmentId(img);
-    if (!id || !images) continue;
+    if (!id) continue;
     img.dataset.attachment = id;
-    const cached = options.imageMode === "object" ? images.cachedObjectUrl(id) : undefined;
+    const cached = options.imageMode === "object" ? options.images.cachedObjectUrl(id) : undefined;
     if (cached) {
       img.src = cached;
       continue;
     }
     img.removeAttribute("src");
-    const lookup = options.imageMode === "object" ? images.objectUrl(id) : images.dataUrl(id);
+    const lookup = options.imageMode === "object" ? options.images.objectUrl(id) : options.images.dataUrl(id);
     pending.push(
       lookup.then(
         (url) => (url ? img.setAttribute("src", url) : markMissing(img)),
@@ -247,20 +193,14 @@ export function enhance(root: HTMLElement, options: EnhanceOptions): Promise<voi
     }
   }
 
-  const diagrams = [...root.querySelectorAll<HTMLElement>(".md-mermaid")];
-  if (diagrams.some((el) => !el.dataset.rendered)) {
-    const before = lastDiagrams.get(root) ?? [];
-    // With one more or one less of them, the old drawing at a place belongs to another diagram.
-    const previous = before.length === diagrams.length ? before : [];
+  const diagrams = [...root.querySelectorAll<HTMLElement>(".md-mermaid:not([data-rendered])")];
+  if (diagrams.length > 0) {
+    const previous = lastDiagrams.get(root) ?? [];
     const current: string[] = [];
     lastDiagrams.set(root, current);
     diagrams.forEach((el, index) => {
-      if (el.dataset.rendered) {
-        current[index] = previous[index] ?? el.querySelector("svg")?.outerHTML ?? "";
-        return;
-      }
       const code = el.textContent ?? "";
-      const cached = diagramCache.get(diagramKey(code, options.look, options.dark));
+      const cached = diagramCache.get(`${options.mermaidTheme}|${code}`);
       if (cached) {
         showDiagram(el, code, cached);
         if ("svg" in cached) current[index] = cached.svg;
@@ -273,7 +213,7 @@ export function enhance(root: HTMLElement, options: EnhanceOptions): Promise<voi
         current[index] = previous[index];
       }
       pending.push(
-        drawDiagram(code, options.look, options.dark).then((diagram) => {
+        drawDiagram(code, options.mermaidTheme).then((diagram) => {
           showDiagram(el, code, diagram);
           if ("svg" in diagram) current[index] = diagram.svg;
         }),

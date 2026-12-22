@@ -3,7 +3,7 @@ import { t } from "@/i18n";
 /**
  * Editing commands for the source editor. Each command is a pure function from the current text
  * and selection to a single replacement, which keeps them easy to reason about and lets the
- * editor count each as one step to undo.
+ * editor apply them through the browser's own undo stack.
  */
 
 export type EditorState = { value: string; start: number; end: number };
@@ -18,9 +18,8 @@ const ORDERED_RE = /^(\s*)(\d{1,9})([.)])(\s+)/;
 const QUOTE_RE = /^(\s*)((?:>\s?)+)/;
 const HEADING_RE = /^(\s{0,3})(#{1,6})(?:\s+|$)/;
 
-export function lineStartAt(value: string, pos: number): number {
-  // Looking back from in front of the first character would find that character itself.
-  return pos === 0 ? 0 : value.lastIndexOf("\n", pos - 1) + 1;
+function lineStartAt(value: string, pos: number): number {
+  return value.lastIndexOf("\n", pos - 1) + 1;
 }
 
 function lineEndAt(value: string, pos: number): number {
@@ -60,31 +59,6 @@ function run(value: string, pos: number, char: string, direction: -1 | 1): numbe
   return count;
 }
 
-/** Everything in front of the words of a line: quote marks, bullets, numbers, boxes, hashes. */
-const LEAD_RE = /^\s*(?:(?:>|[-*+]|\d{1,9}[.)]|#{1,6}|\[[ xX]\])\s+)*/;
-
-/** An inline marker does not reach over the end of a paragraph, so each line gets its own pair. */
-function toggleWrapLines({ value, start, end }: EditorState, marker: string): Edit {
-  const lines = value.slice(start, end).split("\n");
-  const inner = lines.map((line, index) => {
-    // The first line may have been taken from its middle, where there is nothing to step over.
-    const lead = index > 0 || start === 0 || value[start - 1] === "\n" ? (LEAD_RE.exec(line)?.[0].length ?? 0) : (/^\s*/.exec(line)?.[0].length ?? 0);
-    const tail = /\s*$/.exec(line.slice(lead))?.[0].length ?? 0;
-    return { lead: line.slice(0, lead), words: line.slice(lead, line.length - tail), tail: line.slice(line.length - tail) };
-  });
-  const filled = inner.filter(({ words }) => words !== "");
-  const isWrapped = (words: string) => words.length > 2 * marker.length && words.startsWith(marker) && words.endsWith(marker);
-  const all = filled.length > 0 && filled.every(({ words }) => isWrapped(words));
-  const insert = inner
-    .map(({ lead, words, tail }) => {
-      if (words === "") return lead + tail;
-      if (all) return lead + words.slice(marker.length, words.length - marker.length) + tail;
-      return lead + (isWrapped(words) ? words : marker + words + marker) + tail;
-    })
-    .join("\n");
-  return { from: start, to: end, insert, selStart: start, selEnd: start + insert.length };
-}
-
 /** Wraps the selection in an inline marker such as `**`, or removes the marker if it is already there. */
 export function toggleWrap(state: EditorState, marker: string): Edit {
   const { value } = state;
@@ -95,7 +69,6 @@ export function toggleWrap(state: EditorState, marker: string): Edit {
   while (start < end && /\s/.test(value[start])) start++;
   while (end > start && /\s/.test(value[end - 1])) end--;
   const selected = value.slice(start, end);
-  if (selected.includes("\n")) return marker === "`" ? insertCodeBlock({ value, start, end }) : toggleWrapLines({ value, start, end }, marker);
 
   if (selected.length >= 2 * m + 1 && selected.startsWith(marker) && selected.endsWith(marker) && !(marker === "*" && selected.startsWith("**") && !selected.startsWith("***"))) {
     const inner = selected.slice(m, selected.length - m);
@@ -219,47 +192,8 @@ export function insertTable(state: EditorState, rows = 2, columns = 3): Edit {
 }
 
 /**
- * The numbers of a list below a new item, counted on. Returns the text up to the last number that
- * had to change, or "" when the list goes on without one.
- */
-function countOn(value: string, from: number, indent: string, next: number): string {
-  const lines = value.slice(from).split("\n");
-  let number = next;
-  let kept = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.trim() === "") {
-      // One empty line may stand between two items; two end the list.
-      if ((lines[i + 1] ?? "").trim() === "") break;
-      continue;
-    }
-    const item = ORDERED_RE.exec(line);
-    if (item && item[1].length === indent.length) {
-      lines[i] = `${item[1]}${number}${item[3]}${item[4]}${line.slice(item[0].length)}`;
-      number++;
-      kept = i + 1;
-      continue;
-    }
-    // Deeper lines belong to the item above; anything else is no longer this list.
-    if (indentOf(line) <= indent.length) break;
-  }
-  return lines.slice(0, kept).join("\n");
-}
-
-/** Lets the numbers below an edit of one whole line go on from `next`, as part of the same edit. */
-function follow(value: string, edit: Edit, indent: string, next: number): Edit {
-  if (edit.to >= value.length) return edit;
-  const counted = countOn(value, edit.to + 1, indent, next);
-  if (!counted) return edit;
-  const covered = value.slice(edit.to + 1).split("\n").slice(0, counted.split("\n").length).join("\n");
-  if (covered === counted) return edit;
-  return { ...edit, to: edit.to + 1 + covered.length, insert: `${edit.insert}\n${counted}` };
-}
-
-/**
- * Enter inside a list or quote starts the next item. On an empty item it moves out by one level,
- * and out of the list from the outermost one. Returns null when the browser's normal behaviour is
- * what is wanted.
+ * Enter inside a list or quote starts the next item; Enter on an empty item ends the list.
+ * Returns null when the browser's normal behaviour is what is wanted.
  */
 export function continueOnEnter(state: EditorState): Edit | null {
   const { value, start, end } = state;
@@ -271,28 +205,14 @@ export function continueOnEnter(state: EditorState): Edit | null {
 
   const list = LIST_RE.exec(line);
   if (list && column >= list[0].length) {
-    const [, indent, marker, , task] = list;
     if (line.slice(list[0].length).trim() === "") {
-      if (indent.length > 0) return indentOnTab(state, true);
       return { from, to, insert: "", selStart: from, selEnd: from };
     }
+    const [, indent, marker, , task] = list;
     const number = /^(\d+)([.)])$/.exec(marker);
-    const box = task ? "[ ] " : "";
-    if (!number) {
-      const insert = `\n${indent}${marker} ${box}`;
-      return { from: start, to: start, insert, selStart: start + insert.length, selEnd: start + insert.length };
-    }
-    // Some people number every item 1 and let the page count. That stays as it is.
-    const below = value.slice(to + 1);
-    const sibling = below.split("\n").find((next) => next.trim() !== "" && indentOf(next) <= indent.length);
-    const lazy = Number(ORDERED_RE.exec(sibling ?? "")?.[2]) === Number(number[1]);
-    const next = lazy ? Number(number[1]) : Number(number[1]) + 1;
-    const head = `\n${indent}${next}${number[2]} ${box}`;
-    const caret = start + head.length;
-    const plain: Edit = { from: start, to: start, insert: head, selStart: caret, selEnd: caret };
-    if (lazy) return plain;
-    const counted = follow(value, { ...plain, to, insert: head + value.slice(start, to) }, indent, next + 1);
-    return counted.to > to ? counted : plain;
+    const nextMarker = number ? `${Number(number[1]) + 1}${number[2]}` : marker;
+    const insert = `\n${indent}${nextMarker} ${task ? "[ ] " : ""}`;
+    return { from: start, to: start, insert, selStart: start + insert.length, selEnd: start + insert.length };
   }
 
   const quote = QUOTE_RE.exec(line);
@@ -382,58 +302,7 @@ export function indentOnTab(state: EditorState, outdent: boolean): Edit {
   const totalDelta = insert.length - (to - from);
   const selStart = Math.max(from, start + firstDelta);
   const selEnd = start === end ? selStart : Math.max(selStart, end + totalDelta);
-  const edit: Edit = { from, to, insert, selStart, selEnd };
-  const was = multiline ? null : ORDERED_RE.exec(lines[0]);
-  const is = multiline ? null : ORDERED_RE.exec(insert);
-  if (!was || !is || was[1].length === is[1].length) return edit;
-  return is[1].length > was[1].length ? follow(value, edit, was[1], Number(was[2])) : follow(value, edit, is[1], Number(is[2]) + 1);
-}
-
-/** Moves the selected lines past the line above or below them. */
-export function moveLines(state: EditorState, up: boolean): Edit | null {
-  const { value, start, end } = state;
-  const { from, to } = selectedLines(state);
-  const block = value.slice(from, to);
-  if (up) {
-    if (from === 0) return null;
-    const above = lineStartAt(value, from - 1);
-    const line = value.slice(above, from - 1);
-    const shift = line.length + 1;
-    return { from: above, to, insert: `${block}\n${line}`, selStart: start - shift, selEnd: end - shift };
-  }
-  if (to >= value.length) return null;
-  const below = lineEndAt(value, to + 1);
-  const line = value.slice(to + 1, below);
-  const shift = line.length + 1;
-  return { from, to: below, insert: `${line}\n${block}`, selStart: start + shift, selEnd: Math.min(end + shift, value.length) };
-}
-
-/** Puts a footnote mark at the caret and its text at the end of the document, ready to be written. */
-export function insertFootnote({ value, start, end }: EditorState): Edit {
-  const taken = new Set([...value.matchAll(/\[\^([^\]\s]+)\]/g)].map((match) => match[1]));
-  let number = 1;
-  while (taken.has(String(number))) number++;
-  const mark = `[^${number}]`;
-  const rest = value.slice(end).replace(/\s+$/, "");
-  // Notes stand together: a new one directly follows the last one.
-  const last = `${value.slice(0, start)}${rest}`.split("\n").at(-1) ?? "";
-  const insert = `${mark}${rest}${/^\[\^[^\]\s]+\]:/.test(last) ? "\n" : "\n\n"}${mark}: `;
-  const caret = start + insert.length;
-  return { from: start, to: value.length, insert, selStart: caret, selEnd: caret };
-}
-
-/** The smallest single replacement that turns `before` into `after`. */
-export function smallestEdit(before: string, after: string): Edit {
-  let prefix = 0;
-  const max = Math.min(before.length, after.length);
-  while (prefix < max && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++;
-  let suffix = 0;
-  while (suffix < max - prefix && before.charCodeAt(before.length - 1 - suffix) === after.charCodeAt(after.length - 1 - suffix)) suffix++;
-  // Never cut a pair of code units that make up one character, such as an emoji.
-  if (prefix > 0 && /[\ud800-\udbff]/.test(before[prefix - 1])) prefix--;
-  if (suffix > 0 && /[\udc00-\udfff]/.test(before[before.length - suffix])) suffix--;
-  const insert = after.slice(prefix, after.length - suffix);
-  return { from: prefix, to: before.length - suffix, insert, selStart: prefix + insert.length, selEnd: prefix + insert.length };
+  return { from, to, insert, selStart, selEnd };
 }
 
 /** Ticks or unticks the task-list item on the given (zero-based) source line. */
@@ -460,4 +329,29 @@ export function offsetOfLine(value: string, line: number): number {
     offset = index + 1;
   }
   return offset;
+}
+
+/**
+ * Applies an edit to a textarea through `execCommand`, which records it in the browser's undo
+ * history. If that is unavailable the text is set directly.
+ */
+export function applyEdit(textarea: HTMLTextAreaElement, edit: Edit): void {
+  textarea.focus({ preventScroll: true });
+  textarea.setSelectionRange(edit.from, edit.to);
+  let done = false;
+  // execCommand acts on whatever has focus. If the editor could not take focus (it is hidden in
+  // preview-only mode), the text is set directly instead.
+  if (document.activeElement === textarea) {
+    try {
+      if (edit.insert === "") done = edit.from === edit.to ? true : document.execCommand("delete");
+      else done = document.execCommand("insertText", false, edit.insert);
+    } catch {
+      done = false;
+    }
+  }
+  if (!done) {
+    textarea.setRangeText(edit.insert, edit.from, edit.to, "end");
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  textarea.setSelectionRange(edit.selStart, edit.selEnd);
 }

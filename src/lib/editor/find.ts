@@ -2,14 +2,14 @@ export type FindOptions = { caseSensitive: boolean; wholeWord: boolean; regex: b
 export type Match = { from: number; to: number };
 export type FindResult = { matches: Match[]; error: string | null; truncated: boolean };
 
-const MAX_MATCHES = 5000;
+export const MAX_MATCHES = 5000;
 const EMPTY: FindResult = { matches: [], error: null, truncated: false };
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function buildPattern(query: string, options: FindOptions): RegExp {
+export function buildPattern(query: string, options: FindOptions): RegExp {
   let source = options.regex ? query : escapeRegExp(query);
   if (options.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
   return new RegExp(source, `gmu${options.caseSensitive ? "" : "i"}`);

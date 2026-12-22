@@ -1,8 +1,17 @@
-import { appManifest } from "@/kit/manifest";
+import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
 
-export default function manifest() {
-  return appManifest("markdownpad", { description: siteConfig.description, themeColor: "#e6f3f8", backgroundColor: "#e6f3f8" });
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: `${siteConfig.name} — ${siteConfig.tagline}`,
+    short_name: siteConfig.name,
+    description: siteConfig.description,
+    start_url: "/editor/",
+    display: "standalone",
+    background_color: "#fdfcf9",
+    theme_color: "#f4c81f",
+    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+  };
 }

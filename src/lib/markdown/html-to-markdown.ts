@@ -2,46 +2,39 @@ import type TurndownService from "turndown";
 
 let service: Promise<TurndownService> | null = null;
 
-async function make(): Promise<TurndownService> {
-  const [turndown, gfm] = await Promise.all([import("turndown"), import("turndown-plugin-gfm")]);
-  const td = new turndown.default({
-    headingStyle: "atx",
-    hr: "---",
-    bulletListMarker: "-",
-    codeBlockStyle: "fenced",
-    emDelimiter: "*",
-    strongDelimiter: "**",
-    linkStyle: "inlined",
-  });
-  td.use(gfm.gfm);
-  // Turndown pads list markers to four columns ("-   item"); one space reads better and nests
-  // by the width of the marker, which is what the editor's own list commands produce.
-  td.addRule("compactListItem", {
-    filter: "li",
-    replacement(content, node, options) {
-      const parent = node.parentNode as HTMLElement | null;
-      let marker = `${options.bulletListMarker} `;
-      if (parent?.nodeName === "OL") {
-        const start = Number(parent.getAttribute("start")) || 1;
-        marker = `${start + Array.prototype.indexOf.call(parent.children, node)}. `;
-      }
-      const body = content
-        .replace(/^\n+/, "")
-        .replace(/\n+$/, "\n")
-        .replace(/^(\[[ x]\]) +/, "$1 ")
-        .replace(/\n(?!\n|$)/g, `\n${" ".repeat(marker.length)}`);
-      return marker + body + (node.nextSibling && !/\n$/.test(body) ? "\n" : "");
-    },
-  });
-  td.remove(["script", "style", "noscript", "iframe", "object", "embed", "template", "head", "title", "meta", "link"]);
-  return td;
-}
-
 function load(): Promise<TurndownService> {
-  service ??= make().catch((error: unknown) => {
-    // Offline, perhaps. The next paste asks again.
-    service = null;
-    throw error;
+  service ??= Promise.all([import("turndown"), import("turndown-plugin-gfm")]).then(([turndown, gfm]) => {
+    const td = new turndown.default({
+      headingStyle: "atx",
+      hr: "---",
+      bulletListMarker: "-",
+      codeBlockStyle: "fenced",
+      emDelimiter: "*",
+      strongDelimiter: "**",
+      linkStyle: "inlined",
+    });
+    td.use(gfm.gfm);
+    // Turndown pads list markers to four columns ("-   item"); one space reads better and nests
+    // by the width of the marker, which is what the editor's own list commands produce.
+    td.addRule("compactListItem", {
+      filter: "li",
+      replacement(content, node, options) {
+        const parent = node.parentNode as HTMLElement | null;
+        let marker = `${options.bulletListMarker} `;
+        if (parent?.nodeName === "OL") {
+          const start = Number(parent.getAttribute("start")) || 1;
+          marker = `${start + Array.prototype.indexOf.call(parent.children, node)}. `;
+        }
+        const body = content
+          .replace(/^\n+/, "")
+          .replace(/\n+$/, "\n")
+          .replace(/^(\[[ x]\]) +/, "$1 ")
+          .replace(/\n(?!\n|$)/g, `\n${" ".repeat(marker.length)}`);
+        return marker + body + (node.nextSibling && !/\n$/.test(body) ? "\n" : "");
+      },
+    });
+    td.remove(["script", "style", "noscript", "iframe", "object", "embed", "template", "head", "title", "meta", "link"]);
+    return td;
   });
   return service;
 }

@@ -2,15 +2,14 @@ import createMarkdownIt from "markdown-it";
 import type { MarkdownIt, StateBlock, StateCore, StateInline, Token } from "markdown-it";
 import footnote from "markdown-it-footnote";
 import type { HLJSApi } from "highlight.js";
-import { frontMatterEnd } from "../live/signs";
 
 export type Heading = { level: number; text: string; slug: string; line: number };
 
 export type RenderOptions = {
   math: boolean;
   mermaid: boolean;
-  /** Leave the front matter out, as exports do. */
-  bodyOnly?: boolean;
+  /** Not read by the renderer. Callers that memoise results change it when the highlighter has loaded. */
+  revision?: number;
 };
 
 export type RenderResult = {
@@ -19,17 +18,6 @@ export type RenderResult = {
   headings: Heading[];
   /** True when a code block asked for a language and the highlighter has not loaded yet. */
   needsHighlighter: boolean;
-};
-
-/** One part of a document between two rules. */
-export type Slide = {
-  /** Unsanitised, like `RenderResult.html`. */
-  html: string;
-  /** The first source line of the slide. */
-  line: number;
-  title: string;
-  /** Nothing but a heading and a few words: set larger. */
-  cover: boolean;
 };
 
 type Env = { headings: Heading[]; options: RenderOptions; needsHighlighter: boolean };
@@ -41,16 +29,9 @@ let hljsLoading: Promise<void> | null = null;
 
 /** Loads highlight.js with its common languages. Resolves once code can be highlighted. */
 export function loadHighlighter(): Promise<void> {
-  hljsLoading ??= import("highlight.js/lib/common").then(
-    (mod) => {
-      hljs = mod.default;
-    },
-    (error: unknown) => {
-      // Offline, perhaps. The next block of code asks again.
-      hljsLoading = null;
-      throw error;
-    },
-  );
+  hljsLoading ??= import("highlight.js/lib/common").then((mod) => {
+    hljs = mod.default;
+  });
   return hljsLoading;
 }
 
@@ -198,9 +179,7 @@ function annotate(state: StateCore): void {
         const checked = match[1] !== " ";
         first.content = first.content.slice(match[0].length);
         const box = new state.Token("html_inline", "", 0);
-        // The box has no label of its own: the words of its item say what it is for.
-        const label = inlineText(token).slice(0, 120);
-        box.content = `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}${label ? ` aria-label="${state.md.utils.escapeHtml(label)}"` : ""}> `;
+        box.content = `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}> `;
         token.children.unshift(box);
         const item = tokens[i - 2];
         item.attrJoin("class", "task-list-item");
@@ -239,12 +218,6 @@ function build(math: boolean): MarkdownIt {
   // which is an ordinary arrow in a diagram.
   md.renderer.rules.math_inline = (tokens, idx) => `<span class="md-math">${escape(tokens[idx].content)}</span>`;
   md.renderer.rules.math_block = (tokens, idx) => `<div class="md-math md-math-block"${lineAttr(tokens[idx])}>${escape(tokens[idx].content)}</div>\n`;
-
-  // Every note says its own number, because slides do not have them all in one list.
-  md.renderer.rules.footnote_open = (tokens, idx) => {
-    const number = numberOf(tokens[idx]) + 1;
-    return `<li id="fn${number}" value="${number}" class="footnote-item">`;
-  };
 
   md.renderer.rules.fence = (tokens, idx, _options, rawEnv) => {
     const env = rawEnv as Env;
@@ -285,106 +258,13 @@ function build(math: boolean): MarkdownIt {
 
 const parsers = new Map<boolean, MarkdownIt>();
 
-function parserFor(math: boolean): MarkdownIt {
-  let md = parsers.get(math);
-  if (!md) {
-    md = build(math);
-    parsers.set(math, md);
-  }
-  return md;
-}
-
-const newEnv = (options: RenderOptions): Env => ({ headings: [], options, needsHighlighter: false });
-
-/**
- * Takes the front matter ("title: …" between two rows of dashes) off the top. Its lines are
- * emptied rather than removed, so every other line keeps its number.
- */
-function splitFrontMatter(source: string): { front: [name: string, value: string][]; body: string } {
-  if (!source.startsWith("---")) return { front: [], body: source };
-  const lines = source.split("\n");
-  const end = frontMatterEnd(lines);
-  if (end === 0) return { front: [], body: source };
-  const front: [string, string][] = [];
-  for (const line of lines.slice(1, end)) {
-    const entry = /^([^\s#:][^:]*):\s*(.*)$/.exec(line);
-    const item = /^\s*-?\s*(.+)$/.exec(line);
-    if (entry) front.push([entry[1].trim(), entry[2].trim().replace(/^(["'])(.*)\1$/, "$2")]);
-    else if (item && front.length > 0 && !line.trimStart().startsWith("#")) {
-      const last = front[front.length - 1];
-      last[1] = last[1] ? `${last[1]}, ${item[1].trim()}` : item[1].trim();
-    }
-  }
-  return { front, body: [...lines.slice(0, end + 1).map(() => ""), ...lines.slice(end + 1)].join("\n") };
-}
-
 export function renderMarkdown(source: string, options: RenderOptions): RenderResult {
-  const md = parserFor(options.math);
-  const env = newEnv(options);
-  const { front, body } = splitFrontMatter(source);
-  const escape = md.utils.escapeHtml;
-  const head = front.length && !options.bodyOnly ? `<dl class="md-front" data-line="0">${front.map(([name, value]) => `<dt>${escape(name)}</dt><dd>${escape(value)}</dd>`).join("")}</dl>\n` : "";
-  const html = head + md.render(body, env);
+  let md = parsers.get(options.math);
+  if (!md) {
+    md = build(options.math);
+    parsers.set(options.math, md);
+  }
+  const env: Env = { headings: [], options, needsHighlighter: false };
+  const html = md.render(source, env);
   return { html, headings: env.headings, needsHighlighter: env.needsHighlighter };
-}
-
-type Group = { line: number; tokens: Token[]; notes: Token[] };
-
-const numberOf = (note: Token): number => (note.meta as { id: number }).id;
-/** The footnotes a part of the document mentions. */
-const mentioned = (tokens: readonly Token[]): number[] => tokens.flatMap((token) => (token.type === "footnote_ref" ? [numberOf(token)] : mentioned(token.children ?? [])));
-
-/** Footnotes stand at the end of a document. On slides, each belongs under the first one that mentions it. */
-function shareNotes(block: readonly Token[], groups: readonly Group[]): void {
-  const notes = new Map<number, Token[]>();
-  let note: Token[] = [];
-  for (const token of block.slice(1, -1)) {
-    if (token.type === "footnote_open") notes.set(numberOf(token), (note = []));
-    note.push(token);
-  }
-  for (const group of groups) {
-    const here: number[] = [];
-    // The list grows while it is read, because one note can mention another.
-    const wanted = mentioned(group.tokens);
-    for (const id of wanted) {
-      if (here.includes(id) || !notes.has(id)) continue;
-      here.push(id);
-      wanted.push(...mentioned(notes.get(id) ?? []));
-    }
-    if (here.length === 0) continue;
-    here.sort((a, b) => a - b);
-    group.notes = [block[0], ...here.flatMap((id) => notes.get(id) ?? []), block[block.length - 1]];
-    for (const id of here) notes.delete(id);
-  }
-}
-
-/**
- * Cuts a document into slides at every row of dashes that stands on its own. The document is read
- * as a whole first, so a link or a footnote defined on another slide still works.
- */
-export function renderSlides(source: string, options: RenderOptions): { slides: Slide[]; needsHighlighter: boolean } {
-  const md = parserFor(options.math);
-  const env = newEnv(options);
-  const tokens = md.parse(splitFrontMatter(source).body, env);
-  const end = tokens.findIndex(({ type }) => type === "footnote_block_open");
-  const groups: Group[] = [{ line: 0, tokens: [], notes: [] }];
-  for (const token of end === -1 ? tokens : tokens.slice(0, end)) {
-    if (token.type === "hr" && token.level === 0 && token.markup.startsWith("-")) groups.push({ line: token.map?.[1] ?? 0, tokens: [], notes: [] });
-    else groups[groups.length - 1].tokens.push(token);
-  }
-  if (end !== -1) shareNotes(tokens.slice(end), groups);
-  const slides = groups
-    .filter((group) => group.tokens.length > 0)
-    .map((group): Slide => {
-      const blocks = group.tokens.filter((token) => token.level === 0 && token.nesting >= 0);
-      const heading = group.tokens.findIndex((token) => token.type === "heading_open");
-      const words = group.tokens.find((token, index) => token.type === "inline" && index > heading);
-      return {
-        html: md.renderer.render([...group.tokens, ...group.notes], md.options, env),
-        line: blocks[0]?.map?.[0] ?? group.line,
-        title: inlineText(words),
-        cover: blocks.length <= 3 && blocks.some((token) => token.tag === "h1") && blocks.every((token) => token.type === "heading_open" || token.type === "paragraph_open"),
-      };
-    });
-  return { slides, needsHighlighter: env.needsHighlighter };
 }

@@ -1,26 +1,20 @@
-import { type Library, newId, type StoredImage } from "./db";
+import type { Database, StoredImage } from "./db";
+import { newId } from "./db";
 
 /** Markdown refers to locally stored images as `attachment:<id>`. */
 export const ATTACHMENT_SCHEME = "attachment:";
-const ATTACHMENT_RE = /attachment:([a-z0-9-]+)/gi;
+export const ATTACHMENT_RE = /attachment:([a-z0-9-]+)/gi;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
-const DAY = 24 * 60 * 60 * 1000;
-
-/** The stored images a text refers to. */
-export const picturesIn = (text: string): string[] => [...text.matchAll(ATTACHMENT_RE)].map(([, id]) => id);
 
 /**
  * Images pasted or dropped into a document. The blobs live in IndexedDB; the preview shows
  * them through object URLs, and exports inline them as data URLs.
  */
 export class ImageStore {
-  private readonly db: Library;
-  private readonly objectUrls = new Map<string, string>();
-  private readonly dataUrls = new Map<string, string>();
+  private objectUrls = new Map<string, string>();
+  private dataUrls = new Map<string, string>();
 
-  constructor(db: Library) {
-    this.db = db;
-  }
+  constructor(private db: Database) {}
 
   async add(blob: Blob, name: string, id: string = newId()): Promise<string> {
     const image: StoredImage = { id, name, type: blob.type || "image/png", blob, createdAt: Date.now() };
@@ -65,16 +59,20 @@ export class ImageStore {
   }
 
   /**
-   * Removes images that no document and no earlier version refers to any more. Images added in the
-   * last day are kept, so undoing a deletion shortly afterwards still finds its picture.
+   * Removes images that no document refers to any more. Images added in the last day are kept,
+   * so undoing a deletion shortly afterwards still finds its picture.
    */
-  async collectGarbage(contents: readonly string[], earlier: () => Promise<readonly string[]>): Promise<void> {
-    const shown = new Set(contents.flatMap(picturesIn));
-    const images = await this.db.all<StoredImage>("images");
-    const loose = images.filter(({ id, createdAt }) => !shown.has(id) && createdAt < Date.now() - DAY);
-    if (loose.length === 0) return;
-    // All versions of all documents are a lot to read, so they are read only when a picture depends on them.
-    const before = new Set((await earlier()).flatMap(picturesIn));
-    await this.db.delete("images", ...loose.filter(({ id }) => !before.has(id)).map(({ id }) => id));
+  async collectGarbage(contents: string[]): Promise<void> {
+    const used = new Set<string>();
+    for (const content of contents) {
+      for (const match of content.matchAll(ATTACHMENT_RE)) used.add(match[1]);
+    }
+    // A pristine walkthrough can switch to another local illustration at any time.
+    const hasNotebook = [...used].some((id) => /^sample-notebook(?:-[a-z]{2})?$/.test(id));
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const image of await this.db.all<StoredImage>("images")) {
+      if (hasNotebook && /^sample-notebook(?:-[a-z]{2})?$/.test(image.id)) continue;
+      if (!used.has(image.id) && image.createdAt < cutoff) await this.db.delete("images", image.id);
+    }
   }
 }

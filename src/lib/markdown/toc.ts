@@ -1,7 +1,7 @@
 import type { Heading } from "./engine";
 
-const TOC_START = "<!-- toc -->";
-const TOC_END = "<!-- /toc -->";
+export const TOC_START = "<!-- toc -->";
+export const TOC_END = "<!-- /toc -->";
 const TOC_BLOCK = /<!-- toc -->[\s\S]*?<!-- \/toc -->/;
 
 function escapeLabel(text: string): string {

@@ -47,7 +47,7 @@ function configure() {
     } else if (node.nodeName === "INPUT") {
       // The only input a document may contain is a checkbox.
       for (const attr of [...node.attributes]) {
-        if (!["checked", "class", "disabled", "aria-label"].includes(attr.name)) node.removeAttribute(attr.name);
+        if (attr.name !== "checked" && attr.name !== "class" && attr.name !== "disabled") node.removeAttribute(attr.name);
       }
       node.setAttribute("type", "checkbox");
     }

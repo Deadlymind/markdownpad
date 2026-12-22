@@ -13,8 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
-  // The site is exported as plain files, so there is no server that could make pictures smaller.
-  { rules: { "@next/next/no-img-element": "off" } },
 ]);
 
 export default eslintConfig;

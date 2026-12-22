@@ -1,247 +1,171 @@
 "use client";
 
+import { useRef } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
   Bold,
   Code,
+  FileCode2,
   Heading,
   Image as ImageIcon,
   Italic,
-  Link as LinkIcon,
+  Link2,
   List,
   ListOrdered,
   ListTodo,
-  type LucideIcon,
-  Pilcrow,
-  Plus,
-  Quote,
-  Redo2,
+  ListTree,
+  Minus,
   Search,
   Strikethrough,
-  Table2,
-  TableColumnsSplit,
-  TableRowsSplit,
-  TextCursorInput,
-  Undo2,
+  Table,
+  TextQuote,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { t } from "@/i18n";
-import { printed } from "@/kit";
-import { blocks } from "@/lib/editor/blocks";
-import { type Edit, type EditorState, insertLink, setHeading, toggleList, toggleQuote, toggleWrap } from "@/lib/editor/commands";
-import { type Align, addColumn, addRow, alignColumn, moveColumn, moveRow, removeColumn, removeRow, type Table, tableAt, tidyTable } from "@/lib/editor/table";
-import { settingsStore } from "@/lib/settings";
-import { useLocale } from "@/use-locale";
-import { Menu, MenuItem, MenuLine } from "../ui/menu";
-import { insert } from "./actions";
-import { desk, useCell, useSettings } from "./desk";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export type Tool = { id: string; name: string; icon: LucideIcon; keys?: string; run: (state: EditorState) => Edit | null };
+export type ToolbarAction =
+  | "bold"
+  | "italic"
+  | "strike"
+  | "code"
+  | "link"
+  | "bullet"
+  | "ordered"
+  | "task"
+  | "quote"
+  | "codeblock"
+  | "table"
+  | "rule"
+  | "toc"
+  | "find"
+  | `h${1 | 2 | 3 | 4 | 5 | 6}`;
 
-export const marks: readonly Tool[] = [
-  { id: "bold", name: "Bold", icon: Bold, keys: "mod+b", run: (state) => toggleWrap(state, "**") },
-  { id: "italic", name: "Italic", icon: Italic, keys: "mod+i", run: (state) => toggleWrap(state, "*") },
-  { id: "strike", name: "Strikethrough", icon: Strikethrough, keys: "mod+shift+x", run: (state) => toggleWrap(state, "~~") },
-  { id: "code", name: "Inline code", icon: Code, keys: "mod+e", run: (state) => toggleWrap(state, "`") },
-  { id: "link", name: "Link", icon: LinkIcon, keys: "mod+k", run: insertLink },
-];
-export const lines: readonly Tool[] = [
-  { id: "bullet", name: "Bulleted list", icon: List, keys: "mod+shift+8", run: (state) => toggleList(state, "bullet") },
-  { id: "ordered", name: "Numbered list", icon: ListOrdered, keys: "mod+shift+7", run: (state) => toggleList(state, "ordered") },
-  { id: "task", name: "Task list", icon: ListTodo, keys: "mod+shift+9", run: (state) => toggleList(state, "task") },
-  { id: "quote", name: "Quote", icon: Quote, keys: "mod+shift+.", run: toggleQuote },
-];
-const sides: readonly { align: Align; name: string; icon: LucideIcon }[] = [
-  { align: "left", name: "Align left", icon: AlignLeft },
-  { align: "center", name: "Centre", icon: AlignCenter },
-  { align: "right", name: "Align right", icon: AlignRight },
-];
-
-export const tipOf = (name: string, keys?: string): string => (keys ? `${name}\t${printed(keys).join(" ")}` : name);
-
-type ToolButtonProps = {
-  name: string;
-  icon: LucideIcon;
-  keys?: string;
-  pressed?: boolean;
-  /** Why it has nothing to do now. */
-  blocked?: string;
-  className?: string;
-  onPress: () => void;
+type Props = {
+  onAction(action: ToolbarAction): void;
+  onImages(files: File[]): void;
 };
 
-/** A button that acts on the text without taking the focus from it, so that a phone keeps its keyboard. */
-export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className = "", onPress }: ToolButtonProps) {
-  const said = t(name);
+function Tool({ label, shortcut, onClick, children }: { label: string; shortcut?: string; onClick(): void; children: React.ReactNode }) {
   return (
-    // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- every role may have a description since ARIA 1.3
-    <button
-      type="button"
-      className={`icon ${className}`}
-      aria-label={said}
-      aria-pressed={pressed}
-      aria-disabled={blocked ? true : undefined}
-      aria-description={blocked}
-      data-tip={blocked ?? tipOf(said, keys)}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={blocked ? undefined : onPress}
-    >
-      <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          aria-keyshortcuts={shortcut?.replace(/Ctrl/g, "Control")}
+          // Keep the selection in the editor when a button is clicked with the mouse.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClick}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+        {shortcut && <kbd className="ms-2 font-mono text-[11px] opacity-70">{shortcut}</kbd>}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
-/** Back and forward through what was written. */
-export function StepButtons() {
-  const { writer } = desk;
-  const canUndo = useCell(writer.canUndo);
-  const canRedo = useCell(writer.canRedo);
-  return (
-    <>
-      <ToolButton name="Undo" icon={Undo2} keys="mod+z" className="undo" blocked={canUndo ? undefined : t("There is nothing to undo.")} onPress={() => writer.undo()} />
-      <ToolButton name="Redo" icon={Redo2} keys="mod+shift+z" className="undo" blocked={canRedo ? undefined : t("There is nothing to redo.")} onPress={() => writer.redo()} />
-    </>
-  );
+function Divider() {
+  return <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />;
 }
 
-const apply = (run: (state: EditorState) => Edit | null) => () => void desk.writer.run(run);
-
-export function HeadingMenu({ above }: { above?: boolean }) {
-  return (
-    <Menu calm above={above} label={t("Heading")} tip={t("Heading")} className="icon" face={<Heading size={18} strokeWidth={1.9} aria-hidden="true" />}>
-      {[1, 2, 3, 4, 5, 6].map((level) => (
-        <MenuItem key={level} icon={<Sign>{"#".repeat(level)}</Sign>} keys={printed(`mod+alt+${level}`).join(" ")} onPick={apply((state) => setHeading(state, level))}>
-          {t("Heading {level}", { level })}
-        </MenuItem>
-      ))}
-    </Menu>
-  );
-}
-
-const Sign = ({ children }: { children: ReactNode }) => (
-  <span className="block-sign" translate="no">
-    {children}
-  </span>
-);
-
-/** The same blocks the slash offers. */
-export function InsertMenu({ above, bare }: { above?: boolean; bare?: boolean }) {
-  return (
-    <Menu
-      calm
-      above={above}
-      label={t("Insert")}
-      tip={bare ? t("Insert") : undefined}
-      className={bare ? "icon" : "insert"}
-      menuClass="suggestions"
-      face={
-        <>
-          <Plus size={18} strokeWidth={1.9} aria-hidden="true" />
-          {bare ? null : t("Insert")}
-        </>
-      }
-    >
-      {blocks.map(({ id, sign, title }) => (
-        <MenuItem key={id} icon={<Sign>{sign}</Sign>} onPick={() => insert(id)}>
-          {t(title)}
-        </MenuItem>
-      ))}
-      <p className="menu-title">{t("Or type a slash at the start of a line.")}</p>
-    </Menu>
-  );
-}
-
-function TableTools({ table }: { table: Table }) {
-  const align = table.align[table.column];
-  return (
-    <div className="tools" role="group" aria-label={t("Table")}>
-      <ToolButton name="Add a row below" icon={TableRowsSplit} onPress={apply(addRow)} />
-      <ToolButton name="Add a column" icon={TableColumnsSplit} onPress={apply(addColumn)} />
-      <span className="tools-line w2" />
-      {sides.map((side) => (
-        <ToolButton key={side.align} name={side.name} icon={side.icon} className="w2" pressed={align === side.align} onPress={apply(alignColumn(side.align))} />
-      ))}
-      <Menu
-        calm
-        label={t("Table")}
-        className="insert"
-        face={
-          <>
-            <Table2 size={18} strokeWidth={1.9} aria-hidden="true" />
-            <span className="w3">{t("Table")}</span>
-          </>
-        }
-      >
-        {sides.map((side) => (
-          <MenuItem key={side.align} checked={align === side.align} radio onPick={apply(alignColumn(side.align))}>
-            {t(side.name)}
-          </MenuItem>
-        ))}
-        <MenuLine />
-        <MenuItem onPick={apply(moveRow(true))} keys={printed("alt+up").join(" ")} blocked={table.row < 2 ? t("There is no row above to change places with.") : undefined}>
-          {t("Move the row up")}
-        </MenuItem>
-        <MenuItem onPick={apply(moveRow(false))} keys={printed("alt+down").join(" ")} blocked={table.row === 0 ? t("The heading row stays at the top.") : table.row === table.rows.length - 1 ? t("This is the last row.") : undefined}>
-          {t("Move the row down")}
-        </MenuItem>
-        <MenuItem onPick={apply(moveColumn(true))} blocked={table.column === 0 ? t("This is the first column.") : undefined}>
-          {t("Move the column back")}
-        </MenuItem>
-        <MenuItem onPick={apply(moveColumn(false))} blocked={table.column === table.align.length - 1 ? t("This is the last column.") : undefined}>
-          {t("Move the column on")}
-        </MenuItem>
-        <MenuItem onPick={apply(tidyTable)}>{t("Line up the columns")}</MenuItem>
-        <MenuLine />
-        <MenuItem tone="bad" onPick={apply(removeRow)} blocked={table.row === 0 ? t("A table keeps its heading row.") : undefined}>
-          {t("Remove the row")}
-        </MenuItem>
-        <MenuItem tone="bad" onPick={apply(removeColumn)} blocked={table.align.length === 1 ? t("A table keeps at least one column.") : undefined}>
-          {t("Remove the column")}
-        </MenuItem>
-      </Menu>
-    </div>
-  );
-}
-
-/** The table around the caret, if there is one. */
-function useTable(): Table | null {
-  const { start } = useCell(desk.writer.caret);
-  // The caret also moves when a table is changed, so this is never old.
-  return tableAt(desk.writer.state().value, start);
-}
-
-export function Toolbar() {
+export function Toolbar({ onAction, onImages }: Props) {
   useLocale();
-  const { focusParagraph, typewriter } = useSettings();
-  const table = useTable();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const levels = [1, 2, 3, 4] as const;
+
   return (
-    <div className="toolbar" role="toolbar" aria-label={t("Formatting")}>
-      <div className="tools">
-        <HeadingMenu />
-        {marks.map(({ run, id, ...tool }) => (
-          <ToolButton key={id} {...tool} className={id === "strike" || id === "code" ? "w1" : ""} onPress={apply(run)} />
-        ))}
-        <ToolButton name="Image" icon={ImageIcon} className="w1" onPress={() => insert("image")} />
-      </div>
-      <span className="tools-line" />
-      {table ? (
-        <TableTools table={table} />
-      ) : (
-        <div className="tools">
-          {lines.map(({ run, id, ...tool }) => (
-            <ToolButton key={id} {...tool} className={id === "quote" ? "w1" : "w2"} onPress={apply(run)} />
+    <div role="toolbar" aria-label="Formatting" className="flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-background px-2 [scrollbar-width:none]">
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Heading">
+                <Heading />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>Heading</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="start" className="w-48" onCloseAutoFocus={(event) => event.preventDefault()}>
+          {levels.map((level) => (
+            <DropdownMenuItem key={level} onSelect={() => onAction(`h${level}`)}>
+              <span translate="no" className="font-heading font-semibold" style={{ fontSize: `${19 - level * 1.5}px` }}>
+                {t(`Heading ${level}`)}
+              </span>
+              <DropdownMenuShortcut>Ctrl+Alt+{level}</DropdownMenuShortcut>
+            </DropdownMenuItem>
           ))}
-          <InsertMenu />
-        </div>
-      )}
-      <div className="tools tools-end">
-        <StepButtons />
-        <ToolButton name="Dim everything but the paragraph" icon={Pilcrow} className="w3" pressed={focusParagraph} onPress={() => settingsStore.turn("focusParagraph")} />
-        <ToolButton name="Keep the line I write in the middle" icon={TextCursorInput} className="w3" pressed={typewriter} onPress={() => settingsStore.turn("typewriter")} />
-        <ToolButton name="Find and replace" icon={Search} keys="mod+f" onPress={() => desk.finder.open()} />
-      </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Tool label="Bold" shortcut="Ctrl+B" onClick={() => onAction("bold")}>
+        <Bold />
+      </Tool>
+      <Tool label="Italic" shortcut="Ctrl+I" onClick={() => onAction("italic")}>
+        <Italic />
+      </Tool>
+      <Tool label="Strikethrough" shortcut="Ctrl+Shift+X" onClick={() => onAction("strike")}>
+        <Strikethrough />
+      </Tool>
+      <Tool label="Inline code" shortcut="Ctrl+E" onClick={() => onAction("code")}>
+        <Code />
+      </Tool>
+      <Tool label="Link" shortcut="Ctrl+K" onClick={() => onAction("link")}>
+        <Link2 />
+      </Tool>
+      <Tool label="Image" onClick={() => fileRef.current?.click()}>
+        <ImageIcon />
+      </Tool>
+      <Divider />
+      <Tool label="Bulleted list" shortcut="Ctrl+Shift+8" onClick={() => onAction("bullet")}>
+        <List />
+      </Tool>
+      <Tool label="Numbered list" shortcut="Ctrl+Shift+7" onClick={() => onAction("ordered")}>
+        <ListOrdered />
+      </Tool>
+      <Tool label="Task list" shortcut="Ctrl+Shift+9" onClick={() => onAction("task")}>
+        <ListTodo />
+      </Tool>
+      <Tool label="Quote" shortcut="Ctrl+Shift+." onClick={() => onAction("quote")}>
+        <TextQuote />
+      </Tool>
+      <Divider />
+      <Tool label="Code block" onClick={() => onAction("codeblock")}>
+        <FileCode2 />
+      </Tool>
+      <Tool label="Table" onClick={() => onAction("table")}>
+        <Table />
+      </Tool>
+      <Tool label="Horizontal rule" onClick={() => onAction("rule")}>
+        <Minus />
+      </Tool>
+      <Tool label="Insert or update table of contents" onClick={() => onAction("toc")}>
+        <ListTree />
+      </Tool>
+      <Divider />
+      <Tool label="Find and replace" shortcut="Ctrl+F" onClick={() => onAction("find")}>
+        <Search />
+      </Tool>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (files.length > 0) onImages(files);
+        }}
+      />
     </div>
   );
 }
