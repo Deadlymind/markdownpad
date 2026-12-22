@@ -82,14 +82,26 @@ const deckScript = `
   addEventListener("click", (event) => {
     if (event.target.closest("a, summary, input") || String(getSelection())) return;
     const moved = from === null ? 0 : event.clientX - from;
-    const forward = Math.abs(moved) > 40 ? moved < 0 : event.clientX > innerWidth * 0.3;
-    show(now + (forward !== rtl ? 1 : -1));
+    const share = event.clientX / innerWidth;
+    const forward = Math.abs(moved) > 40 ? (moved < 0) !== rtl : (rtl ? 1 - share : share) > 0.3;
+    show(now + (forward ? 1 : -1));
   });
+  // "#3" is the third slide. Any other name is a place on one of them, such as a heading.
+  const asked = () => {
+    let name = location.hash.slice(1);
+    if (/^\\d+$/.test(name)) return name - 1;
+    try {
+      name = decodeURIComponent(name);
+    } catch {}
+    const place = document.getElementById(name);
+    const index = slides.findIndex((slide) => slide.contains(place));
+    return place && index >= 0 ? index : now;
+  };
   addEventListener("resize", size);
-  addEventListener("hashchange", () => show((parseInt(location.hash.slice(1), 10) || 1) - 1));
+  addEventListener("hashchange", () => show(asked()));
   deck.classList.add("on");
   size();
-  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+  show(asked());
   document.fonts.ready.then(() => slides.forEach(fit));
 })();
 `;

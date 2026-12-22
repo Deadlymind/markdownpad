@@ -18,6 +18,7 @@ It is free, needs no account and has no server. Documents are written, kept and 
 - Focus mode dims everything but the paragraph you are in. Typewriter mode keeps the line you write in the middle of the screen. A quiet view hides every control.
 - Lists, quotes and tasks go on by themselves. Boxes ticked on the page are ticked in the text.
 - Find and replace with match case, whole word and regular expressions, undone in one step.
+- Undo goes back a sentence or a command at a time. Every document has its own steps, and they outlast a change of view.
 - Paste a screenshot, drop a picture, or paste formatted text from Word, Google Docs or a web page and get Markdown.
 
 **Keep**
@@ -61,7 +62,8 @@ public/locales/        The words in 19 languages; the English text is the key
 
 Some choices worth knowing:
 
-- **The editor is a plain `<textarea>`.** Spell check, phone keyboards, input methods and screen readers work as everywhere else, and commands go through the browser's own undo. A sheet behind it shows the same letters in the same places, with signs in another colour.
+- **The editor is a plain `<textarea>`.** Spell check, phone keyboards, input methods and screen readers work as everywhere else. A sheet behind it shows the same letters in the same places, with signs in another colour.
+- **Undo is the app's own** (`src/lib/editor/steps.ts`). Chrome closes a step whenever something is taken off the page, and here the page changes with every key, so the browser would undo letter by letter.
 - **Rendering is safe.** Markdown becomes HTML through markdown-it, and DOMPurify cleans it before it reaches the page, an export or the clipboard. Formulas and diagrams are drawn afterwards from plain text, KaTeX with `trust: false` and Mermaid with `securityLevel: "strict"`.
 - **Only what changed is redrawn.** The page is patched block by block while you type, so pictures, diagrams and your place on the page stay where they are.
 

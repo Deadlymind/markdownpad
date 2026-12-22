@@ -271,4 +271,7 @@ export const slideCss = `
 .md-stage > .md-body img { max-height: 440px; width: auto; object-fit: contain; }
 .md-stage > .md-body .md-mermaid svg { max-height: 480px; }
 .md-stage > .md-body table { font-size: 0.86em; }
+.md-stage > .md-body hr.footnotes-sep { width: 5em; margin: 1.2em 0 0.7em; }
+.md-stage > .md-body .footnotes { font-size: 0.6em; }
+.md-stage > .md-body .footnote-backref { display: none; }
 `;

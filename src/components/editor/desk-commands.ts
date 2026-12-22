@@ -46,9 +46,9 @@ export function useDeskCommands(): void {
     // On the finished page, the browser's own search does the work.
     { id: "find", title: t("Find"), group: text, keys: typed ? "mod+f" : undefined, run: () => withTyped(() => desk.finder.open()) },
     { id: "replace", title: t("Find and replace"), group: text, keys: ["mod+h", "mod+alt+f"], run: () => withTyped(() => desk.finder.open(true)) },
-    // In the text box the browser takes care of these two.
-    { id: "undo", title: t("Undo"), group: text, keys: "mod+z", whileWriting: false, run: () => withTyped(() => desk.writer.undo(true)) },
-    { id: "redo", title: t("Redo"), group: text, keys: ["mod+shift+z", "mod+y"], whileWriting: false, run: () => withTyped(() => desk.writer.undo(false)) },
+    // The text box takes care of these two by itself.
+    { id: "undo", title: t("Undo"), group: text, keys: "mod+z", whileWriting: false, run: () => withTyped(() => desk.writer.undo()) },
+    { id: "redo", title: t("Redo"), group: text, keys: ["mod+shift+z", "mod+y"], whileWriting: false, run: () => withTyped(() => desk.writer.redo()) },
 
     ...views.map(({ mode, name, keys }) => ({ id: `view-${mode}`, title: t(name), group: view, keys: alt ? keys : undefined, whileWriting: true, run: () => setView(mode) })),
     { id: "quiet", title: quiet ? t("Show the controls again") : t("Distraction-free"), group: view, keys: alt ? "alt+4" : undefined, whileWriting: true, also: "zen focus full", run: () => settingsStore.turn("quiet") },

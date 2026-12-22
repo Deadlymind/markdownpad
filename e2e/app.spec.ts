@@ -31,19 +31,32 @@ test.describe("on a computer", () => {
     });
     await expect(running).toHaveText("");
 
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(undo).toBeDisabled();
     await text.focus();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("The comma asked for a pause.");
     await expect(paper.locator("p", { hasText: "The comma asked for a pause." })).toBeVisible();
     await page.keyboard.press("Control+z");
     await expect(paper).not.toContainText("asked for a pause");
+    await expect(undo).toBeDisabled();
     await page.keyboard.press("Control+Shift+z");
     await expect(paper).toContainText("The comma asked for a pause.");
+
+    // A step is a sentence, however often the page was set anew while it was typed. Another view keeps the steps.
+    await page.keyboard.type(" It got one.", { delay: 60 });
+    await expect(paper).toContainText("It got one.");
+    await page.keyboard.press("Alt+3");
+    await expect(text).toBeHidden();
+    await page.keyboard.press("Alt+2");
+    await expect(text).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(text).toHaveValue(/The comma asked for a pause\.$/);
 
     await select(text, "a pause");
     await page.keyboard.press("Control+b");
     await expect(paper.locator("strong", { hasText: "a pause" })).toBeVisible();
-    await page.getByRole("button", { name: "Undo" }).click();
+    await undo.click();
     await expect(paper.locator("strong", { hasText: "a pause" })).toHaveCount(0);
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(paper.locator("strong", { hasText: "a pause" })).toBeVisible();
@@ -54,6 +67,8 @@ test.describe("on a computer", () => {
     await box.click();
     await expect(paper.getByRole("checkbox").nth(1)).toBeChecked();
     await expect(text).toHaveValue(/- \[x\] Tick this box/);
+    await page.keyboard.press("Control+z");
+    await expect(paper.getByRole("checkbox").nth(1)).not.toBeChecked();
 
     await page.waitForTimeout(700);
     await page.reload();
@@ -108,10 +123,16 @@ test.describe("on a computer", () => {
     await shoot(paper, "markdownpad-exported-slide-1");
     await paper.keyboard.press("ArrowRight");
     await expect(paper.locator(".md-stage.now table")).toBeVisible();
+    await expect(paper.locator(".md-stage.now .footnotes")).toContainText("asked to join two meetings");
     await paper.waitForTimeout(250);
     await shoot(paper, "markdownpad-exported-slide-2");
     await paper.keyboard.press("End");
     await expect(paper.locator(".md-stage.now")).toContainText("the full stop had the last word");
+    // A link to a heading leads to the slide it is on, and a number to the slide with that number.
+    await paper.evaluate(() => location.assign("#who-does-what"));
+    await expect(paper.locator(".md-stage.now h2")).toHaveText("Who does what");
+    await paper.evaluate(() => location.assign("#1"));
+    await expect(paper.locator(".md-stage.now")).toContainText(TITLE);
     writeFileSync("e2e/.shots/markdownpad-exported-slides.pdf", await paper.pdf({ preferCSSPageSize: true }));
     expect(loud).toEqual([]);
     expect(problems).toEqual([]);
@@ -250,6 +271,12 @@ test.describe("on a phone", () => {
     await page.waitForTimeout(150);
     await shoot(page, "markdownpad-phone-typing");
     expect(await barriers(page)).toEqual([]);
+    // A phone has no keys for this.
+    await page.getByRole("button", { name: "Undo" }).tap();
+    await expect(text).toHaveValue(new RegExp(`^# ${TITLE}\n`));
+    await page.getByRole("button", { name: "Redo" }).tap();
+    await expect(text).toHaveValue(/on the train/);
+    await expect(text).toBeFocused();
     await page.getByRole("button", { name: "Done" }).tap();
 
     await go(page, "Read");

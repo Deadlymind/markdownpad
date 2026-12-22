@@ -242,6 +242,12 @@ function build(math: boolean): MarkdownIt {
   md.renderer.rules.math_inline = (tokens, idx) => `<span class="md-math">${escape(tokens[idx].content)}</span>`;
   md.renderer.rules.math_block = (tokens, idx) => `<div class="md-math md-math-block"${lineAttr(tokens[idx])}>${escape(tokens[idx].content)}</div>\n`;
 
+  // Every note says its own number, because slides do not have them all in one list.
+  md.renderer.rules.footnote_open = (tokens, idx) => {
+    const number = numberOf(tokens[idx]) + 1;
+    return `<li id="fn${number}" value="${number}" class="footnote-item">`;
+  };
+
   md.renderer.rules.fence = (tokens, idx, _options, rawEnv) => {
     const env = rawEnv as Env;
     const token = tokens[idx];
@@ -324,6 +330,36 @@ export function renderMarkdown(source: string, options: RenderOptions): RenderRe
   return { html, headings: env.headings, needsHighlighter: env.needsHighlighter };
 }
 
+type Group = { line: number; tokens: Token[]; notes: Token[] };
+
+const numberOf = (note: Token): number => (note.meta as { id: number }).id;
+/** The footnotes a part of the document mentions. */
+const mentioned = (tokens: readonly Token[]): number[] => tokens.flatMap((token) => (token.type === "footnote_ref" ? [numberOf(token)] : mentioned(token.children ?? [])));
+
+/** Footnotes stand at the end of a document. On slides, each belongs under the first one that mentions it. */
+function shareNotes(block: readonly Token[], groups: readonly Group[]): void {
+  const notes = new Map<number, Token[]>();
+  let note: Token[] = [];
+  for (const token of block.slice(1, -1)) {
+    if (token.type === "footnote_open") notes.set(numberOf(token), (note = []));
+    note.push(token);
+  }
+  for (const group of groups) {
+    const here: number[] = [];
+    // The list grows while it is read, because one note can mention another.
+    const wanted = mentioned(group.tokens);
+    for (const id of wanted) {
+      if (here.includes(id) || !notes.has(id)) continue;
+      here.push(id);
+      wanted.push(...mentioned(notes.get(id) ?? []));
+    }
+    if (here.length === 0) continue;
+    here.sort((a, b) => a - b);
+    group.notes = [block[0], ...here.flatMap((id) => notes.get(id) ?? []), block[block.length - 1]];
+    for (const id of here) notes.delete(id);
+  }
+}
+
 /**
  * Cuts a document into slides at every row of dashes that stands on its own. The document is read
  * as a whole first, so a link or a footnote defined on another slide still works.
@@ -332,11 +368,13 @@ export function renderSlides(source: string, options: RenderOptions): { slides: 
   const md = parserFor(options.math);
   const env = newEnv(options);
   const tokens = md.parse(splitFrontMatter(source).body, env);
-  const groups: { line: number; tokens: Token[] }[] = [{ line: 0, tokens: [] }];
-  for (const token of tokens) {
-    if (token.type === "hr" && token.level === 0 && token.markup.startsWith("-")) groups.push({ line: token.map?.[1] ?? 0, tokens: [] });
+  const end = tokens.findIndex(({ type }) => type === "footnote_block_open");
+  const groups: Group[] = [{ line: 0, tokens: [], notes: [] }];
+  for (const token of end === -1 ? tokens : tokens.slice(0, end)) {
+    if (token.type === "hr" && token.level === 0 && token.markup.startsWith("-")) groups.push({ line: token.map?.[1] ?? 0, tokens: [], notes: [] });
     else groups[groups.length - 1].tokens.push(token);
   }
+  if (end !== -1) shareNotes(tokens.slice(end), groups);
   const slides = groups
     .filter((group) => group.tokens.length > 0)
     .map((group): Slide => {
@@ -344,7 +382,7 @@ export function renderSlides(source: string, options: RenderOptions): { slides: 
       const heading = group.tokens.findIndex((token) => token.type === "heading_open");
       const words = group.tokens.find((token, index) => token.type === "inline" && index > heading);
       return {
-        html: md.renderer.render(group.tokens, md.options, env),
+        html: md.renderer.render([...group.tokens, ...group.notes], md.options, env),
         line: blocks[0]?.map?.[0] ?? group.line,
         title: inlineText(words),
         cover: blocks.length <= 3 && blocks.some((token) => token.tag === "h1") && blocks.every((token) => token.type === "heading_open" || token.type === "paragraph_open"),

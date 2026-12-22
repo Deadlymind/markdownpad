@@ -254,6 +254,12 @@ html:not(.dark) .when-dark {
 .icon[aria-pressed="true"] {
   background: var(--wash);
 }
+.icon[aria-disabled="true"],
+.icon[aria-disabled="true"]:hover {
+  background: none;
+  cursor: default;
+  opacity: 0.38;
+}
 @media (pointer: coarse) {
   .icon {
     width: 44px;
@@ -629,13 +635,6 @@ html[dir="rtl"] .folio {
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 34px;
-}
-.lost .ld-missing {
-  justify-content: flex-start;
-  margin-top: 28px;
-}
-.lost {
-  min-height: 100dvh;
 }
 @media (max-width: 760px) {
   .folio,

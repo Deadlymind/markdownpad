@@ -79,11 +79,15 @@ export class Database<Name extends string> {
         this.db = db;
         this.persistent = true;
         // A phone that needs memory closes databases of pages in the background. The next use opens it again.
-        db.onclose = () => {
+        const forget = () => {
           this.db = null;
           this.opening = null;
         };
-        db.onversionchange = () => db.close();
+        db.onclose = forget;
+        db.onversionchange = () => {
+          db.close();
+          forget();
+        };
       },
       () => {
         this.persistent = false;

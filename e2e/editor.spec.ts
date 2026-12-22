@@ -1,6 +1,7 @@
 // What the editor can do beyond typing: blocks, tables, versions, slides, folders, pictures.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { after, barriers, crowded, drawer, openEditor, printed, select, typed } from "./desk";
+import { after, barriers, crowded, drawer, openEditor, printed, select, take, typed } from "./desk";
 import { png } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -344,11 +345,22 @@ test("has everything in the dark, in German and from right to left", async ({ pa
     await shoot(page, `markdownpad-${language}`);
   }
   // Slides follow the direction of the text, whatever the language of the controls.
-  await typed(page).fill("# شريحة أولى\n\nنص من اليمين إلى اليسار.\n\n---\n\n## الثانية\n\n- بند\n- بند آخر\n");
+  await page.locator("textarea[data-document]").fill("# شريحة أولى\n\nنص من اليمين إلى اليسار.\n\n---\n\n## الثانية\n\n- بند\n- بند آخر\n");
   await page.keyboard.press("Alt+5");
   await expect(page.locator(".deck-list .md-body").nth(1)).toHaveCSS("direction", "rtl");
   await page.waitForTimeout(400);
   await shoot(page, "markdownpad-ar-slides");
+  // Full screen, a tap turns the page on. Only near the side where reading starts does it turn back.
+  await page.locator(".deck-side .running-head .btn").click();
+  const slide = page.locator("dialog.show [data-part=now]");
+  await expect(slide).toContainText("الثانية");
+  await page.waitForTimeout(400);
+  await page.mouse.click(1380, 450);
+  await expect(slide).toContainText("شريحة أولى");
+  await page.mouse.click(700, 450);
+  await expect(slide).toContainText("الثانية");
+  await page.keyboard.press("ArrowRight");
+  await expect(slide).toContainText("شريحة أولى");
   expect(problems).toEqual([]);
 });
 
@@ -374,6 +386,70 @@ test("has room for its controls in every window, in long words too", async ({ pa
     if (width >= 1100) await page.getByRole("button", { name: "Documents", exact: true }).click();
   }
   expect(problems).toEqual([]);
+});
+
+test("keeps two tabs with the same document in step", async ({ page, context }) => {
+  const problems = watch(page);
+  const here = await openEditor(page);
+  const other = await context.newPage();
+  await other.setViewportSize(sizes.desktop);
+  const loud = watch(other);
+  const there = await openEditor(other);
+  await here.fill("# Two windows\n\nOne text.\n");
+  await expect(there).toHaveValue("# Two windows\n\nOne text.\n");
+  await expect(printed(other).getByRole("heading", { level: 1 })).toHaveText("Two windows");
+
+  // Written in both before either was saved: the last one stays, and the other is a version.
+  await here.fill("# Two windows\n\nWritten here.\n");
+  await there.fill("# Two windows\n\nWritten there.\n");
+  await expect(other.getByText("This document was changed in another tab, too")).toBeVisible();
+  await expect(here).toHaveValue(/Written there/);
+  await other.getByRole("button", { name: "Show versions" }).click();
+  await other.locator("#drawer").getByRole("listitem").filter({ hasText: "Written in another tab" }).getByRole("button").first().click();
+  await expect(other.locator(".compare-text del")).toHaveText("here");
+  await expect(other.locator(".compare-text ins")).toHaveText("there");
+  expect(loud).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("works where the browser keeps nothing, and says so", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { get: () => undefined }));
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await expect(page.getByText("Not saved: storage is blocked")).toBeVisible();
+  await text.fill("# Passing through\n");
+  await expect(printed(page).getByRole("heading", { level: 1 })).toHaveText("Passing through");
+  const [file] = await Promise.all([page.waitForEvent("download"), take(page, /Markdown file/)]);
+  expect(readFileSync(await file.path(), "utf8")).toBe("# Passing through\n");
+  await shoot(page, "markdownpad-blocked");
+  expect(problems).toEqual([]);
+});
+
+test("stays quick in a document as long as a book", async ({ page }) => {
+  test.setTimeout(120_000);
+  const text = await openEditor(page);
+  const chapter = (number: number) => `## Chapter ${number}\n\n${"The comma asked for a pause, and **got one**. ".repeat(12)}\n\n- one\n- two\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n`;
+  const book = `# A long one\n\n${Array.from({ length: 400 }, (_, index) => chapter(index + 1)).join("")}`;
+  await text.fill(book);
+  await expect(printed(page).locator("h2")).toHaveCount(400, { timeout: 30_000 });
+  await page.keyboard.press("Control+End");
+  await page.evaluate(() => {
+    const kept = window as Window & { waits?: number[] };
+    kept.waits = [];
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) if (entry.name === "input") kept.waits?.push(entry.duration);
+    }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
+  });
+  const words = "and nobody minded the wait at all";
+  await page.keyboard.type(words, { delay: 90 });
+  await expect(printed(page).locator("p").last()).toHaveText(words);
+  const waits = (await page.evaluate(() => (window as Window & { waits?: number[] }).waits ?? [])).sort((a, b) => a - b);
+  const middle = waits.at(waits.length >> 1) ?? 0;
+  const longest = waits.at(-1) ?? 0;
+  mkdirSync("e2e/.shots", { recursive: true });
+  writeFileSync("e2e/.shots/markdownpad-speed.txt", `${book.length} characters, ${words.length} keys, ${waits.length} of them slower than 16 ms\nmiddle ${middle} ms, longest ${longest} ms\n`);
+  expect(middle).toBeLessThan(250);
+  expect(longest).toBeLessThan(2000);
 });
 
 test("clears everything it has kept, after asking", async ({ page }) => {

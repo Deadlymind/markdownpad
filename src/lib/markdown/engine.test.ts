@@ -71,6 +71,13 @@ describe("renderSlides", () => {
     expect(renderSlides("Heading\n---\n\n```\n---\n```", options).slides).toHaveLength(1);
   });
 
+  it("puts every footnote under the slide that mentions it first", () => {
+    const { slides } = renderSlides("One[^a]\n\n---\n\nTwo[^b], and again[^a]\n\n---\n\nThree\n\n[^a]: First, see[^c]\n\n[^b]: Second\n\n[^c]: Third", options);
+    const notes = slides.map(({ html }) => [...html.matchAll(/<li id="fn(\d+)" value="(\d+)"[^>]*>\s*<p[^>]*>([^<]+)/g)].map(([, id, value, text]) => `${id} ${value} ${text.trim()}`));
+    expect(notes).toEqual([["1 1 First, see", "3 3 Third"], ["2 2 Second"], []]);
+    expect(slides.map(({ html }) => html.split("footnotes-list").length - 1)).toEqual([1, 1, 0]);
+  });
+
   it("has nothing to show for an empty document", () => {
     expect(renderSlides("", options).slides).toEqual([]);
   });

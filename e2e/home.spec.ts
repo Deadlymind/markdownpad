@@ -55,6 +55,10 @@ test.describe("the line on the home page", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("One more for the list");
     await expect(hero.locator(".live-page li")).toHaveCount(3);
+    await page.keyboard.press("Control+z");
+    await expect(hero.locator(".live-page li").last()).toHaveText("");
+    await page.keyboard.press("Control+y");
+    await expect(hero.locator(".live-page li").last()).toHaveText("One more for the list");
     await page.waitForTimeout(200);
     await shoot(page, "markdownpad-home-writing");
     await page.keyboard.press("Shift+ArrowUp");
@@ -108,6 +112,20 @@ test.describe("the line on the home page", () => {
       await shoot(page, `markdownpad-home-${width}`);
     }
     expect(problems).toEqual([]);
+  });
+
+  test("knows the way when an address leads nowhere", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.goto("/nowhere/");
+    await settle(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page could not be found");
+    await shoot(page, "markdownpad-404");
+    await page.setViewportSize(sizes.phone);
+    await settle(page);
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, "markdownpad-404-phone");
+    await page.getByRole("link", { name: "Open the editor" }).click();
+    await expect(page).toHaveURL(/\/editor\/$/);
   });
 
   test("draws the diagram again when its text changes", async ({ page }) => {

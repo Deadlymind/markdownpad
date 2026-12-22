@@ -178,16 +178,3 @@ html:not([lang="en"]) header:has(.ld-lang) :is(a, button):not([aria-label]) {
   overflow-wrap: anywhere;
   height: auto;
 }
-.ld-missing {
-  display: flex;
-  justify-content: center;
-  margin-block: 12px;
-}
-.ld-missing .ld-lang {
-  border: 1px solid currentColor;
-  min-width: 84px;
-  height: 44px;
-}
-.ld-missing .ld-lang span {
-  display: inline;
-}

@@ -61,13 +61,47 @@ const sides: readonly { align: Align; name: string; icon: LucideIcon }[] = [
 
 export const tipOf = (name: string, keys?: string): string => (keys ? `${name}\t${printed(keys).join(" ")}` : name);
 
+type ToolButtonProps = {
+  name: string;
+  icon: LucideIcon;
+  keys?: string;
+  pressed?: boolean;
+  /** Why it has nothing to do now. */
+  blocked?: string;
+  className?: string;
+  onPress: () => void;
+};
+
 /** A button that acts on the text without taking the focus from it, so that a phone keeps its keyboard. */
-export function ToolButton({ name, icon: Icon, keys, pressed, className = "", onPress }: { name: string; icon: LucideIcon; keys?: string; pressed?: boolean; className?: string; onPress: () => void }) {
+export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className = "", onPress }: ToolButtonProps) {
   const said = t(name);
   return (
-    <button type="button" className={`icon ${className}`} aria-label={said} aria-pressed={pressed} data-tip={tipOf(said, keys)} onMouseDown={(event) => event.preventDefault()} onClick={onPress}>
+    <button
+      type="button"
+      className={`icon ${className}`}
+      aria-label={said}
+      aria-pressed={pressed}
+      aria-disabled={blocked ? true : undefined}
+      aria-description={blocked}
+      data-tip={blocked ?? tipOf(said, keys)}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={blocked ? undefined : onPress}
+    >
       <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
     </button>
+  );
+}
+
+/** Back and forward through what was written. */
+export function StepButtons({ className }: { className?: string }) {
+  const { writer } = desk;
+  const canUndo = useCell(writer.canUndo);
+  const canRedo = useCell(writer.canRedo);
+  return (
+    <>
+      <ToolButton name="Undo" icon={Undo2} keys="mod+z" className={className} blocked={canUndo ? undefined : t("There is nothing to undo.")} onPress={() => writer.undo()} />
+      <ToolButton name="Redo" icon={Redo2} keys="mod+shift+z" className={className} blocked={canRedo ? undefined : t("There is nothing to redo.")} onPress={() => writer.redo()} />
+    </>
   );
 }
 
@@ -202,8 +236,7 @@ export function Toolbar() {
         </div>
       )}
       <div className="tools tools-end">
-        <ToolButton name="Undo" icon={Undo2} keys="mod+z" className="w1" onPress={() => desk.writer.undo(true)} />
-        <ToolButton name="Redo" icon={Redo2} keys="mod+shift+z" className="w1" onPress={() => desk.writer.undo(false)} />
+        <StepButtons className="w1" />
         <ToolButton name="Focus on the paragraph" icon={Pilcrow} className="w3" pressed={focusParagraph} onPress={() => settingsStore.turn("focusParagraph")} />
         <ToolButton name="Typewriter mode" icon={TextCursorInput} className="w3" pressed={typewriter} onPress={() => settingsStore.turn("typewriter")} />
         <ToolButton name="Find and replace" icon={Search} keys="mod+f" onPress={() => desk.finder.open()} />

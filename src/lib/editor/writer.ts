@@ -1,20 +1,23 @@
 import { Cell } from "@/lib/cell";
 import { type Carry, begin, beginning, readAt, sameCarry } from "@/lib/live/signs";
 import { directionOf } from "@/lib/direction";
-import { applyEdit, type Edit, type EditorState, offsetOfLine } from "./commands";
+import { type Edit, type EditorState, offsetOfLine } from "./commands";
 import type { Match } from "./find";
+import { Steps } from "./steps";
+import { Undoable } from "./undoable";
 
 /**
- * The typed side of the editor. A text box takes the keys, so that undo, spelling, dictation and
- * foreign keyboards all work the way the browser does them. Its own letters are transparent; what
- * is seen is a sheet under it that shows the same text, line for line, with the signs in the colour
- * of signs. Both are as high as the text, and the frame around them scrolls.
+ * The typed side of the editor. A text box takes the keys, so that spelling, dictation and foreign
+ * keyboards all work the way the browser does them. Its own letters are transparent; what is seen
+ * is a sheet under it that shows the same text, line for line, with the signs in the colour of
+ * signs. Both are as high as the text, and the frame around them scrolls.
  */
 
 export type Caret = { start: number; end: number; line: number; column: number };
 
 type Parts = { area: HTMLTextAreaElement; sheet: HTMLElement; frame: HTMLElement; found: HTMLElement };
-type Spot = { start: number; end: number; top: number };
+/** Where someone was in a document, and what can be undone there. */
+type Spot = { start: number; end: number; top: number; steps: Steps };
 
 /** Texts longer than this are shown in one colour, so that every key still lands at once. */
 const LONG = 400_000;
@@ -33,8 +36,11 @@ export class Writer {
   readonly caret = new Cell<Caret>({ start: 0, end: 0, line: 1, column: 1 });
   /** Counts up whenever the lines may have moved. */
   readonly moved = new Cell(0);
+  readonly canUndo = new Cell(false);
+  readonly canRedo = new Cell(false);
 
   private parts: Parts | null = null;
+  private box: Undoable | null = null;
   private lines: string[] = [];
   private carries: Carry[] = [];
   private plain = false;
@@ -56,16 +62,26 @@ export class Writer {
     this.report = report;
   }
 
-  /**
-   * Takes over a text box that is on the page. Every document has one of its own, so that undoing
-   * never reaches into another document.
-   */
+  /** Takes over a text box that is on the page. What was open before goes on where it was left. */
   attach(parts: Parts, doc: string, text: string): () => void {
     this.parts = parts;
     this.doc = doc;
     this.lines = [];
     this.carries = [];
     const { area, frame } = parts;
+    area.value = text;
+    const spot = this.spots.get(doc) ?? { start: 0, end: 0, top: 0, steps: new Steps(area.value) };
+    area.setSelectionRange(spot.start, spot.end);
+    spot.steps.take(area.value, spot, performance.now());
+    // It hears of a change before the paper does.
+    this.box = new Undoable(
+      area,
+      () => {
+        this.look();
+        this.reveal();
+      },
+      spot.steps,
+    );
     const typed = () => {
       this.paint();
       this.report(area.value);
@@ -102,17 +118,15 @@ export class Writer {
       () => cancelAnimationFrame(this.frame),
     ];
 
-    area.value = text;
     this.paint();
-    const spot = this.spots.get(doc);
-    area.setSelectionRange(spot?.start ?? 0, spot?.end ?? 0);
-    frame.scrollTop = this.top = spot?.top ?? 0;
+    frame.scrollTop = this.top = spot.top;
     this.look();
     return () => {
       const { start, end } = this.caret.get();
-      this.spots.set(this.doc, { start, end, top: this.top });
+      this.spots.set(this.doc, { start, end, top: this.top, steps: spot.steps });
       for (const off of this.leave.splice(0)) off();
-      this.parts = null;
+      this.box?.stop();
+      this.parts = this.box = null;
     };
   }
 
@@ -130,9 +144,11 @@ export class Writer {
   take(text: string): void {
     if (!this.parts || this.parts.area.value === text) return;
     const { area } = this.parts;
-    const { selectionStart, selectionEnd } = area;
+    const start = Math.min(area.selectionStart, text.length);
+    const end = Math.min(area.selectionEnd, text.length);
     area.value = text;
-    area.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
+    area.setSelectionRange(start, end);
+    this.box?.steps.take(text, { start, end }, performance.now());
     this.paint();
     this.look();
   }
@@ -142,24 +158,24 @@ export class Writer {
     return area ? { value: area.value, start: area.selectionStart, end: area.selectionEnd } : { value: "", start: 0, end: 0 };
   }
 
-  /** Runs a command on the text. It becomes one step to undo. */
+  /** Runs a command on the text. It becomes one step to undo. What was done elsewhere leaves the focus there. */
   run(command: (state: EditorState) => Edit | null, { stay = false }: { stay?: boolean } = {}): boolean {
-    if (!this.parts) return false;
+    if (!this.box) return false;
     const edit = command(this.state());
     if (!edit) return false;
-    const { area } = this.parts;
-    const before = document.activeElement;
-    // On a phone the focus would bring up the keyboard, for something that was done on the page.
-    applyEdit(area, edit, !stay || !matchMedia("(pointer: coarse)").matches);
-    if (stay && before instanceof HTMLElement && before !== area) before.focus({ preventScroll: true });
+    if (!stay) this.focus();
+    this.box.put(edit);
     this.look();
     if (!stay) this.reveal();
     return true;
   }
 
-  undo(back: boolean): void {
-    this.focus();
-    document.execCommand(back ? "undo" : "redo");
+  undo(): void {
+    this.box?.go(false);
+  }
+
+  redo(): void {
+    this.box?.go(true);
   }
 
   focus(): void {
@@ -251,10 +267,12 @@ export class Writer {
     else row.replaceChildren(...pieces.map(({ from, to, kind }) => (kind === "text" ? line.slice(from, to) : span(kind, line.slice(from, to)))));
   }
 
-  /** Reads where the caret is. */
+  /** Reads where the caret is, and what can be undone. */
   private look(): void {
-    if (!this.parts) return;
+    if (!this.parts || !this.box) return;
     const { area, sheet } = this.parts;
+    this.canUndo.set(this.box.steps.canUndo);
+    this.canRedo.set(this.box.steps.canRedo);
     const { selectionStart: start, selectionEnd: end, value } = area;
     let line = 1;
     let from = 0;

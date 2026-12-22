@@ -46,8 +46,9 @@
     color: #a4dded;
     text-align: end;
   }
+  /* Lower than its row, so that the longest headline keeps its distance from the formula. */
   .sc-text {
-    height: 372px;
+    height: 336px;
     padding-inline: 48px 40px;
     font: 600 108px/1.03 var(--book);
     letter-spacing: -0.028em;
@@ -83,13 +84,15 @@
   }
   .sc-set {
     padding-inline: 50px 40px;
-    font: 400 58px/1 var(--book);
-    font-variant-numeric: lining-nums;
+    font: 400 66px/1 KaTeX_Main, var(--book);
+  }
+  .sc-set i {
+    font-family: KaTeX_Math, var(--book);
   }
   .sc-set sup {
-    font-size: 0.62em;
+    font-size: 0.7em;
     line-height: 0;
-    vertical-align: 0.62em;
+    vertical-align: 0.5em;
   }
   .sc-line {
     position: absolute;
@@ -118,7 +121,7 @@
   </div>
   <div class="sc-row">
     <div class="sc-raw" dir="ltr"><b>$$</b>e<b>^{</b>i\pi<b>}</b>+1=0<b>$$</b></div>
-    <div class="sc-set"><bdi dir="ltr"><i>e</i><sup><i>i</i>π</sup> + 1 = 0</bdi></div>
+    <div class="sc-set"><bdi dir="ltr"><i>e</i><sup><i>iπ</i></sup> + 1 = 0</bdi></div>
   </div>
   <div class="sc-line"></div>
   <div class="sc-grip">

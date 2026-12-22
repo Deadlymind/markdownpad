@@ -1,13 +1,13 @@
 "use client";
 
-import { Bold, Files, Image as ImageIcon, Italic, Keyboard, Link as LinkIcon, List, ListTodo, Redo2, Undo2 } from "lucide-react";
+import { Bold, Files, Image as ImageIcon, Italic, Keyboard, Link as LinkIcon, List, ListTodo } from "lucide-react";
 import { t } from "@/i18n";
 import { insertLink, toggleList, toggleWrap } from "@/lib/editor/commands";
 import { useLocale } from "@/use-locale";
 import { insert } from "./actions";
 import { desk, setView, useCell, useSettings } from "./desk";
 import { ExportPanel } from "./export-panel";
-import { HeadingMenu, InsertMenu, ToolButton } from "./toolbar";
+import { HeadingMenu, InsertMenu, StepButtons, ToolButton } from "./toolbar";
 import { views } from "./views";
 
 /** The bar at the bottom of a phone: where to go, and the way out. */
@@ -47,6 +47,8 @@ export function Strip() {
   return (
     <div className="strip" role="toolbar" aria-label={t("Formatting")}>
       <div className="strip-tools">
+        {/* First, because a phone has no keys for them. */}
+        <StepButtons />
         <InsertMenu above bare />
         <HeadingMenu above />
         <ToolButton name="Bold" icon={Bold} onPress={() => void desk.writer.run((state) => toggleWrap(state, "**"))} />
@@ -55,8 +57,6 @@ export function Strip() {
         <ToolButton name="Image" icon={ImageIcon} onPress={() => insert("image")} />
         <ToolButton name="Bulleted list" icon={List} onPress={() => void desk.writer.run((state) => toggleList(state, "bullet"))} />
         <ToolButton name="Task list" icon={ListTodo} onPress={() => void desk.writer.run((state) => toggleList(state, "task"))} />
-        <ToolButton name="Undo" icon={Undo2} onPress={() => desk.writer.undo(true)} />
-        <ToolButton name="Redo" icon={Redo2} onPress={() => desk.writer.undo(false)} />
       </div>
       <button type="button" className="strip-done" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
         <Keyboard size={18} aria-hidden="true" />

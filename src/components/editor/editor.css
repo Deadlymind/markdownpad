@@ -25,7 +25,7 @@
 .turn {
   transform-origin: center;
 }
-html[dir="rtl"] .turn {
+html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
   transform: scaleX(-1);
 }
 .spin {
@@ -169,10 +169,13 @@ html[dir="rtl"] .turn {
   color: var(--on-accent);
 }
 @media (min-width: 1180px) {
-  .desk-bar .brand span {
+  .view span {
     display: inline;
   }
-  .view span {
+}
+/* Before that, the title of the document needs the room more. */
+@media (min-width: 1380px) {
+  .desk-bar .brand span {
     display: inline;
   }
 }

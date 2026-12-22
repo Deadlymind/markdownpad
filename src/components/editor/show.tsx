@@ -124,8 +124,10 @@ function Screen({ slides, theme, dir, at }: Props & { at: number }) {
     }
     if (target.closest("a, button, summary, input") || String(getSelection())) return;
     const moved = from.current === null ? 0 : clientX - from.current;
-    const forward = Math.abs(moved) > SWIPE ? moved < 0 : clientX > window.innerWidth * 0.3;
-    go(at + (forward === rtl() ? -1 : 1));
+    // Only a tap near the side where reading starts leads back.
+    const share = clientX / window.innerWidth;
+    const forward = Math.abs(moved) > SWIPE ? (moved < 0) !== rtl() : (rtl() ? 1 - share : share) > 0.3;
+    go(at + (forward ? 1 : -1));
   };
 
   const now = slides[turn.now];

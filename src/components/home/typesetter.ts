@@ -1,7 +1,8 @@
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { directionOf } from "@/lib/direction";
-import { applyEdit, continueOnEnter, type Edit, insertLink, toggleTaskAtLine, toggleWrap } from "@/lib/editor/commands";
+import { continueOnEnter, type Edit, insertLink, toggleTaskAtLine, toggleWrap } from "@/lib/editor/commands";
+import { Undoable } from "@/lib/editor/undoable";
 import { charAt, forgetFonts, look, type Look, type Typewriter, typewriter, wordNear } from "@/lib/live/measure";
 import { caretAt, lineUp, offsetNear, place, type Placed } from "@/lib/live/place";
 import { readSource } from "@/lib/live/signs";
@@ -10,7 +11,7 @@ import type { Line } from "./room";
 /**
  * One document on two layers: the finished page, made by the Markdown engine, and over it the text
  * it was made from, every word on its twin. Both show the same caret and the same selection. The
- * keyboard goes to a text box one line high that travels with the caret, so typing, undo, paste,
+ * keyboard goes to a text box one line high that travels with the caret, so typing, paste,
  * dictation and foreign keyboards work as they do everywhere else.
  */
 
@@ -87,7 +88,8 @@ export class Typesetter {
   private goal: number | null = null;
   private anchor = 0;
   private pressed = false;
-  private readonly undo: (() => void)[] = [];
+  private readonly text: Undoable;
+  private readonly leave: (() => void)[] = [];
 
   constructor(
     private readonly parts: Parts,
@@ -95,19 +97,20 @@ export class Typesetter {
     private readonly reports: Reports,
   ) {
     this.source = parts.box.value;
+    this.text = new Undoable(parts.box, () => this.moved());
   }
 
   start(): void {
     const { page, stage, box } = this.parts;
     const on = <K extends keyof DocumentEventMap>(name: K, run: (event: DocumentEventMap[K]) => void) => {
       document.addEventListener(name, run);
-      this.undo.push(() => document.removeEventListener(name, run));
+      this.leave.push(() => document.removeEventListener(name, run));
     };
     on("selectionchange", () => {
       if (document.activeElement === box) this.mark();
     });
     const observer = new ResizeObserver(() => this.later());
-    this.undo.push(() => observer.disconnect());
+    this.leave.push(() => observer.disconnect());
     const undrawn = () => page.querySelector(".md-mermaid:not([data-rendered])") !== null;
     const sight = new IntersectionObserver(
       (entries) => {
@@ -119,7 +122,7 @@ export class Typesetter {
       { rootMargin: "1200px 0px" },
     );
     sight.observe(stage);
-    this.undo.push(() => sight.disconnect());
+    this.leave.push(() => sight.disconnect());
 
     // A drawing has the colours of the theme it was made in.
     const theme = new MutationObserver(() => {
@@ -128,7 +131,7 @@ export class Typesetter {
       else this.waiting = true;
     });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    this.undo.push(() => theme.disconnect());
+    this.leave.push(() => theme.disconnect());
 
     // The names after the first are stand-ins, and one that is not on this device counts as an error.
     const [family] = getComputedStyle(this.parts.typed).fontFamily.split(",");
@@ -148,14 +151,15 @@ export class Typesetter {
       this.later();
     };
     document.fonts.addEventListener("loadingdone", arrived);
-    this.undo.push(() => document.fonts.removeEventListener("loadingdone", arrived));
+    this.leave.push(() => document.fonts.removeEventListener("loadingdone", arrived));
   }
 
   stop(): void {
     this.stopped = true;
     this.ticket++;
     cancelAnimationFrame(this.frame);
-    for (const undo of this.undo.splice(0)) undo();
+    this.text.stop();
+    for (const off of this.leave.splice(0)) off();
   }
 
   /** Puts another text in, as if it had always been there. */
@@ -164,6 +168,7 @@ export class Typesetter {
     this.source = source;
     this.parts.box.value = source;
     this.parts.box.setSelectionRange(source.length, source.length);
+    this.text.forget();
     if (this.near) void this.draw(false);
     else this.waiting = true;
   }
@@ -455,16 +460,11 @@ export class Typesetter {
     this.mark();
   }
 
+  /** Ticks a box. The caret stays where it is, and the keyboard of a phone stays away. */
   tick(line: number): void {
     const edit = toggleTaskAtLine(this.source, line);
-    if (!edit) return;
-    const { box } = this.parts;
-    if (document.activeElement === box) applyEdit(box, edit);
-    else {
-      // Taking the focus would open the keyboard on a phone.
-      box.setRangeText(edit.insert, edit.from, edit.to, "preserve");
-      this.input();
-    }
+    const { selectionStart, selectionEnd } = this.parts.box;
+    if (edit) this.text.put({ ...edit, selStart: selectionStart, selEnd: selectionEnd });
   }
 
   input(): void {
@@ -490,7 +490,7 @@ export class Typesetter {
     const run = (edit: Edit | null) => {
       if (!edit) return;
       event.preventDefault();
-      applyEdit(box, edit);
+      this.text.put(edit);
       this.mark();
     };
     if (event.isComposing) return;

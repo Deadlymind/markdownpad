@@ -62,7 +62,7 @@ html[dir="rtl"] .room {
   width: 56px;
   height: 46px;
   margin-block-start: 26px;
-  margin-inline-start: -28px;
+  margin-inline: -28px;
   background: var(--ink);
   cursor: col-resize;
   touch-action: none;
@@ -286,6 +286,17 @@ html[dir="rtl"] .live-typed {
   padding-block: 0 clamp(52px, 6vw, 100px);
   pointer-events: none;
 }
+/* The lines of the document end there, whichever way the page around it is read. */
+@media (min-width: 901px) {
+  .live-page[dir="ltr"] ~ .hero-go {
+    right: var(--edge);
+    left: auto;
+  }
+  .live-page[dir="rtl"] ~ .hero-go {
+    right: auto;
+    left: var(--edge);
+  }
+}
 .hero-go > div {
   position: sticky;
   bottom: 22px;
@@ -306,6 +317,10 @@ html[dir="rtl"] .live-typed {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
+}
+/* The line can be moved past it, and then it stands on the typed side. */
+.hero-go .btn.quiet:not(:hover) {
+  background: var(--paper);
 }
 
 .live.demo {
@@ -591,6 +606,7 @@ html[dir="rtl"] .live-typed {
 }
 .proof-slides .proof-sheet {
   --full: 1280px;
+  position: absolute;
 }
 .proof-web .proof-frame {
   aspect-ratio: 5 / 3;
