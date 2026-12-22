@@ -271,12 +271,12 @@ test("takes pictures, files and text from other programs", async ({ page }) => {
   await list.getByRole("button", { name: /^From elsewhere/ }).click();
   await expect(typed(page)).toHaveValue("# Hello\n\nFrom a file.\n");
 
-  // One from an old Windows program, with its own numbers for letters, and one that is no text at all.
+  // One from an old Windows program, with its own numbers for letters, and an archive with the wrong name.
   await files.setInputFiles([
     { name: "Letter from 1998.txt", mimeType: "text/plain", buffer: Buffer.from([0x93, 0x47, 0x72, 0xfc, 0xdf, 0x65, 0x94]) },
-    { name: "Scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n\0\0\0") },
+    { name: "Holiday.txt", mimeType: "text/plain", buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]) },
   ]);
-  await expect(page.getByText("Scan.pdf is not a text file")).toBeVisible();
+  await expect(page.getByText("Holiday.txt is not a text file")).toBeVisible();
   await expect(page.getByLabel("Document title")).toHaveValue("Letter from 1998");
   await expect(typed(page)).toHaveValue("“Grüße”");
   expect(problems).toEqual([]);
