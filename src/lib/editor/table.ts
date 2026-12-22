@@ -1,5 +1,5 @@
 import { DIVIDER, pipes } from "../live/signs";
-import type { Edit, EditorState } from "./commands";
+import { type Edit, type EditorState, lineStartAt } from "./commands";
 
 /**
  * Tables, edited cell by cell. Every command reads the table around the caret into rows of texts,
@@ -63,7 +63,7 @@ function inFence(lines: readonly string[], index: number): boolean {
 
 /** The table the caret is in, or null. */
 export function tableAt(value: string, caret: number): Table | null {
-  const start = value.lastIndexOf("\n", caret - 1) + 1;
+  const start = lineStartAt(value, caret);
   const stop = value.indexOf("\n", caret);
   if (!isRow(value.slice(start, stop === -1 ? value.length : stop))) return null;
 

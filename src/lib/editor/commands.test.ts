@@ -64,10 +64,23 @@ describe("whole lines", () => {
     expect(run("one\nth⟨⟩ree", (state) => moveLines(state, false))).toBeNull();
   });
 
+  it("stay together with an empty one at their end", () => {
+    expect(run("⟨one\n\n⟩two\nthree", (state) => moveLines(state, false))).toBe("two\n⟨one\n\n⟩three");
+    expect(run("two\n⟨one\n\n⟩three", (state) => moveLines(state, true))).toBe("⟨one\n\n⟩two\nthree");
+    expect(run("⟨one\n⟩two", (state) => moveLines(state, false))).toBe("two\n⟨one⟩");
+  });
+
   it("become headings and lists, and plain again", () => {
     expect(run("wo⟨⟩rd", (state) => setHeading(state, 2))).toBe("## wo⟨⟩rd");
     expect(run("## wo⟨⟩rd", (state) => setHeading(state, 2))).toBe("wo⟨⟩rd");
     expect(run("⟨one\ntwo⟩", (state) => toggleList(state, "ordered"))).toBe("⟨1. one\n2. two⟩");
+  });
+
+  it("start at the very beginning, even when the first one is empty", () => {
+    expect(run("⟨⟩\none", (state) => setHeading(state, 1))).toBe("# ⟨⟩\none");
+    expect(run("⟨⟩\none", (state) => toggleList(state, "bullet"))).toBe("- ⟨⟩\none");
+    expect(run("\no⟨⟩ne", (state) => moveLines(state, true))).toBe("o⟨⟩ne\n");
+    expect(run("⟨⟩\none", (state) => moveLines(state, true))).toBeNull();
   });
 });
 

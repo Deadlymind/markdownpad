@@ -76,6 +76,7 @@ type ToolButtonProps = {
 export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className = "", onPress }: ToolButtonProps) {
   const said = t(name);
   return (
+    // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- every role may have a description since ARIA 1.3
     <button
       type="button"
       className={`icon ${className}`}

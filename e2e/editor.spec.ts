@@ -335,6 +335,80 @@ test("counts and prints while someone goes on typing", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("a page brought up to date bit by bit is the same as one made at once", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  const text = await openEditor(page);
+  const body = printed(page).locator(".md-body");
+  const shown = () =>
+    body.evaluate((root) => {
+      const copy = root.cloneNode(true) as HTMLElement;
+      const boxes = [...root.querySelectorAll("input")];
+      copy.querySelectorAll("input").forEach((box, index) => box.setAttribute("data-ticked", String(boxes[index].checked)));
+      // Depends on the width of the window, not on the text.
+      for (const block of copy.querySelectorAll("[tabindex]")) block.removeAttribute("tabindex");
+      return copy.innerHTML;
+    });
+  const bits = ["# Title\n\n", "## Part\n\n", "- one\n- two\n", "- [ ] open\n- [x] done\n\n", "1. first\n2. second\n\n", "> quoted\n\n", "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n", "```js\nconst a = 1;\n```\n\n", "$$\na^2\n$$\n\n", "A $b$ and **c**[^1].\n\n", "[^1]: A note.\n\n", "---\n\n", "<details>\n<summary>More</summary>\n\nInside\n\n</details>\n\n", "Plain words.\n\n", "\n", "```\n", "$$\n", "> ", "- "];
+  // Always the same accidents, so that a failure can be repeated.
+  let seed = 22;
+  const roll = (sides: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % sides;
+  };
+  for (let round = 0; round < 6; round++) {
+    let source = "";
+    for (let step = 0; step < 16; step++) {
+      const lines = source.split("\n");
+      const at = roll(lines.length);
+      const gone = roll(4) === 0 ? 1 + roll(3) : 0;
+      const come = gone > 0 ? "" : bits[roll(bits.length)];
+      source = [...lines.slice(0, at), come + lines.slice(at + gone).join("\n")].join("\n");
+      await text.fill(source);
+      await page.waitForTimeout(90);
+    }
+    // The slowest page waits half a second before it is set.
+    await page.waitForTimeout(900);
+    const bitByBit = await shown();
+    await page.reload();
+    await expect(typed(page)).toHaveValue(source);
+    await expect.poll(shown, source).toBe(bitByBit);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("saves while someone types without a pause", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("# Breathless\n\n");
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Control+End");
+  let typing = true;
+  const done = page.keyboard.type("no full stop and no comma ".repeat(3), { delay: 110 }).then(() => {
+    typing = false;
+  });
+  const saved = () =>
+    page.evaluate(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          const opening = indexedDB.open("markdownpad");
+          opening.onerror = () => reject(opening.error);
+          opening.onsuccess = () => {
+            const reading = opening.result.transaction("docs").objectStore("docs").getAll();
+            reading.onsuccess = () => {
+              opening.result.close();
+              resolve(reading.result.map(({ content }: { content: string }) => content).join("\n"));
+            };
+          };
+        }),
+    );
+  await expect.poll(saved).toContain("# Breathless\n\nno full stop");
+  expect(typing).toBe(true);
+  await done;
+  await expect(text).toHaveValue(`# Breathless\n\n${"no full stop and no comma ".repeat(3)}`);
+  expect(problems).toEqual([]);
+});
+
 test("lists its keys without moving anything", async ({ page }) => {
   const problems = watch(page);
   await openEditor(page);

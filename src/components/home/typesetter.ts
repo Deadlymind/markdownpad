@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { directionOf } from "@/lib/direction";
-import { continueOnEnter, type Edit, insertLink, toggleTaskAtLine, toggleWrap } from "@/lib/editor/commands";
+import { continueOnEnter, type Edit, insertLink, lineStartAt, toggleTaskAtLine, toggleWrap } from "@/lib/editor/commands";
 import { Undoable } from "@/lib/editor/undoable";
 import { charAt, forgetFonts, look, type Look, type Typewriter, typewriter, wordNear } from "@/lib/live/measure";
 import { caretAt, lineUp, offsetNear, place, type Placed } from "@/lib/live/place";
@@ -436,7 +436,7 @@ export class Typesetter {
       while (from > 0 && /[\p{L}\p{N}_'’]/u.test(this.source[from - 1])) from--;
       while (to < this.source.length && /[\p{L}\p{N}_'’]/u.test(this.source[to])) to++;
     } else if (event.detail > 2) {
-      from = this.source.lastIndexOf("\n", offset - 1) + 1;
+      from = lineStartAt(this.source, offset);
       const end = this.source.indexOf("\n", offset);
       to = end === -1 ? this.source.length : end;
     }

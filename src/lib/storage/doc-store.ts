@@ -23,6 +23,8 @@ type Word = { kind: "saved" | "removed"; id: string } | { kind: "cleared" };
 
 const ACTIVE_KEY = "markdownpad:active-doc";
 const SAVE_DELAY = 400;
+/** Someone who types without a pause does not wait longer than this for the text to be safe. */
+const SAVE_AT_LATEST = 5000;
 const INITIAL: DocState = { ready: false, persistent: true, failing: false, docs: [], activeId: null };
 
 const sorted = (docs: readonly Doc[]): Doc[] => [...docs].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -39,6 +41,8 @@ export class DocStore {
   private readonly listeners = new Set<() => void>();
   private readonly db: Library = openLibrary();
   private readonly dirty = new Set<string>();
+  /** When the first change was made, or tried in vain, that is not saved yet. */
+  private since = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private starting: Promise<void> | null = null;
   private channel: BroadcastChannel | null = null;
@@ -104,7 +108,9 @@ export class DocStore {
   }
 
   /** Asks before the page goes while it holds a text that is kept nowhere else. */
-  private readonly ask = (event: BeforeUnloadEvent): void => event.preventDefault();
+  private readonly ask = (event: BeforeUnloadEvent): void => {
+    if (this.state.docs.some(({ sample, content }) => !sample && content.trim() !== "")) event.preventDefault();
+  };
   private guard(on: boolean): void {
     // Only while it is needed. A page that listens for this is not kept for the way back.
     if (on) window.addEventListener("beforeunload", this.ask);
@@ -184,9 +190,12 @@ export class DocStore {
   }
 
   private schedule(id: string): void {
+    if (this.dirty.size === 0) this.since = Date.now();
     this.dirty.add(id);
+    // Where nothing can be kept, the question stands from the first letter on, and stays.
+    if (!this.db.persistent) this.guard(true);
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.flush(), SAVE_DELAY);
+    this.timer = setTimeout(() => void this.flush(), Math.max(0, Math.min(SAVE_DELAY, this.since + SAVE_AT_LATEST - Date.now())));
   }
 
   /** Writes every pending change now. Returns whether all of it is safe. */
@@ -204,9 +213,10 @@ export class DocStore {
       for (const { id } of docs) this.tell({ kind: "saved", id });
     } catch {
       failing = true;
+      this.since = Date.now();
       for (const { id } of docs) this.dirty.add(id);
     }
-    if (docs.length > 0) this.guard(failing || !this.db.persistent);
+    if (this.db.persistent) this.guard(failing);
     if (failing !== this.state.failing) this.set({ failing });
     return !failing;
   }

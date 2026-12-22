@@ -63,5 +63,7 @@ describe("what is not a table", () => {
     expect(at("c", tidyTable, "a | b\nc | d")).toBeNull();
     expect(tableAt("plain text", 3)).toBeNull();
     expect(tableAt("", 0)).toBeNull();
+    expect(tableAt("\n| a | b |\n| - | - |", 0)).toBeNull();
+    expect(tableAt("\n| a | b |\n| - | - |", 1)).toMatchObject({ row: 0, column: 0 });
   });
 });

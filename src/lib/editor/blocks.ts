@@ -1,7 +1,7 @@
 import { locale, t } from "@/i18n";
 import { find } from "@/kit/search";
 import { verbatim } from "@/lib/live/signs";
-import { type Edit, type EditorState, insertBlock, insertCodeBlock, insertFootnote, insertTable, setHeading, smallestEdit, toggleList, toggleQuote } from "./commands";
+import { type Edit, type EditorState, insertBlock, insertCodeBlock, insertFootnote, insertTable, lineStartAt, setHeading, smallestEdit, toggleList, toggleQuote } from "./commands";
 
 /** Everything that can be put into a document, for the list that opens on a slash and for the Insert menu. */
 
@@ -69,7 +69,7 @@ const OPENS = /^((?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?: \[[ xX]\])?))*[ \t]*)\/(
 
 /** The slash command being written in front of the caret, or null. */
 export function slashAt(value: string, caret: number): Slash | null {
-  const line = value.lastIndexOf("\n", caret - 1) + 1;
+  const line = lineStartAt(value, caret);
   const found = OPENS.exec(value.slice(line, caret));
   if (!found) return null;
   // In a program, a slash is a slash.
@@ -80,7 +80,7 @@ export function slashAt(value: string, caret: number): Slash | null {
 
 /** Takes the slash command out and puts the block in its place, as one edit. */
 export function choose({ value }: EditorState, slash: Slash, make: (state: EditorState) => Edit, alone = false): Edit {
-  const at = alone ? value.lastIndexOf("\n", slash.from - 1) + 1 : slash.from;
+  const at = alone ? lineStartAt(value, slash.from) : slash.from;
   const bare = value.slice(0, at) + value.slice(slash.to);
   const edit = make({ value: bare, start: at, end: at });
   const after = bare.slice(0, edit.from) + edit.insert + bare.slice(edit.to);

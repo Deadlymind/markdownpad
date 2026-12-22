@@ -136,9 +136,13 @@ test.describe("on a computer", () => {
     await paper.keyboard.press("End");
     await expect(paper.locator(".md-stage.now")).toContainText("the full stop had the last word");
     // A link to a heading leads to the slide it is on, and a number to the slide with that number.
-    await paper.evaluate(() => location.assign("#who-does-what"));
+    await paper.evaluate(() => {
+      location.hash = "who-does-what";
+    });
     await expect(paper.locator(".md-stage.now h2")).toHaveText("Who does what");
-    await paper.evaluate(() => location.assign("#1"));
+    await paper.evaluate(() => {
+      location.hash = "1";
+    });
     await expect(paper.locator(".md-stage.now")).toContainText(TITLE);
     writeFileSync("e2e/.shots/markdownpad-exported-slides.pdf", await paper.pdf({ preferCSSPageSize: true }));
     expect(loud).toEqual([]);

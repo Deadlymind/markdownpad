@@ -18,8 +18,9 @@ const ORDERED_RE = /^(\s*)(\d{1,9})([.)])(\s+)/;
 const QUOTE_RE = /^(\s*)((?:>\s?)+)/;
 const HEADING_RE = /^(\s{0,3})(#{1,6})(?:\s+|$)/;
 
-function lineStartAt(value: string, pos: number): number {
-  return value.lastIndexOf("\n", pos - 1) + 1;
+export function lineStartAt(value: string, pos: number): number {
+  // Looking back from in front of the first character would find that character itself.
+  return pos === 0 ? 0 : value.lastIndexOf("\n", pos - 1) + 1;
 }
 
 function lineEndAt(value: string, pos: number): number {
@@ -404,7 +405,7 @@ export function moveLines(state: EditorState, up: boolean): Edit | null {
   const below = lineEndAt(value, to + 1);
   const line = value.slice(to + 1, below);
   const shift = line.length + 1;
-  return { from, to: below, insert: `${line}\n${block}`, selStart: start + shift, selEnd: Math.min(end, to) + shift };
+  return { from, to: below, insert: `${line}\n${block}`, selStart: start + shift, selEnd: Math.min(end + shift, value.length) };
 }
 
 /** Puts a footnote mark at the caret and its text at the end of the document, ready to be written. */
