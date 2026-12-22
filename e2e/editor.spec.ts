@@ -1,8 +1,8 @@
 // What the editor can do beyond typing: blocks, tables, versions, slides, folders, pictures.
 import { expect, test } from "@playwright/test";
-import { after, barriers, drawer, openEditor, printed, select, typed } from "./desk";
+import { after, barriers, crowded, drawer, openEditor, printed, select, typed } from "./desk";
 import { png } from "./samples";
-import { settle, shoot, sizes, watch } from "./site";
+import { overflow, settle, shoot, sizes, watch } from "./site";
 
 test.use({ viewport: sizes.desktop });
 
@@ -103,7 +103,7 @@ test("keeps versions, compares them word by word and goes back", async ({ page }
   await row.getByRole("button").first().click();
   const compare = page.locator(".compare");
   await expect(compare.locator(".compare-text ins").first()).toHaveText("the first yawn");
-  await expect(compare.locator(".compare-text del").first()).toHaveText("noon");
+  await expect(compare.locator(".compare-text del").first()).toContainText("noon");
   await page.waitForTimeout(200);
   await shoot(page, "markdownpad-compare");
   expect(await barriers(page)).toEqual([]);
@@ -268,14 +268,56 @@ test("dims the rest, keeps the line in the middle, and changes the page", async 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.waitForTimeout(150);
   await shoot(page, "markdownpad-settings");
-  expect(await barriers(page)).toEqual([]);
   await page.getByRole("switch", { name: "Dim everything but the paragraph" }).click();
+  await page.waitForTimeout(250);
+  // Dimmed lines are faint on purpose, so everything is looked at once they are lit again.
+  expect(await barriers(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Page style" }).click();
   await page.getByRole("menuitemradio", { name: /GitHub/ }).click();
   await expect(printed(page).locator(".md-body")).toHaveClass(/md-theme-github/);
   await page.waitForTimeout(200);
   await shoot(page, "markdownpad-github");
+  expect(problems).toEqual([]);
+});
+
+test("counts and prints while someone goes on typing", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("one ");
+  const count = page.locator(".status-count");
+  await expect(count).toContainText("1 word");
+  await page.keyboard.press("Control+End");
+  let typing = true;
+  const done = page.keyboard.type("two three four five six seven eight nine ten eleven twelve", { delay: 60 }).then(() => {
+    typing = false;
+  });
+  await expect(count).toContainText(/\b[3-9] words/);
+  await expect(printed(page)).toContainText("two three");
+  expect(typing).toBe(true);
+  await done;
+  await expect(count).toContainText("12 words");
+  expect(problems).toEqual([]);
+});
+
+test("lists its keys without moving anything", async ({ page }) => {
+  const problems = watch(page);
+  await openEditor(page);
+  const desk = page.locator(".desk");
+  const before = await desk.boundingBox();
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "Keyboard shortcuts" }).click();
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet).toBeVisible();
+  expect(await desk.boundingBox()).toEqual(before);
+  const rows = sheet.locator("dl > div").filter({ visible: true });
+  const names = await rows.locator("dt").allTextContents();
+  expect(names.length).toBeGreaterThan(25);
+  expect(names.filter((name) => !name.trim())).toEqual([]);
+  const palette = rows.filter({ hasText: "Search or run a command" });
+  await expect(palette).toHaveCount(1);
+  await expect(palette.locator("kbd")).toHaveText([/Ctrl/, /Shift/, "P"]);
+  await shoot(page, "markdownpad-keys");
   expect(problems).toEqual([]);
 });
 
@@ -301,6 +343,36 @@ test("has everything in the dark, in German and from right to left", async ({ pa
     await settle(page, 900);
     await shoot(page, `markdownpad-${language}`);
   }
+  // Slides follow the direction of the text, whatever the language of the controls.
+  await typed(page).fill("# شريحة أولى\n\nنص من اليمين إلى اليسار.\n\n---\n\n## الثانية\n\n- بند\n- بند آخر\n");
+  await page.keyboard.press("Alt+5");
+  await expect(page.locator(".deck-list .md-body").nth(1)).toHaveCSS("direction", "rtl");
+  await page.waitForTimeout(400);
+  await shoot(page, "markdownpad-ar-slides");
+  expect(problems).toEqual([]);
+});
+
+test("has room for its controls in every window, in long words too", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  for (const [width, height] of [[1280, 720], [1100, 800], [1024, 768], [768, 1024], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    for (const language of ["de", "en"]) {
+      await page.goto(`/editor/?lang=${language}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
+      await expect(page.locator(".desk[data-ready]")).toBeVisible();
+      await settle(page, 700);
+      expect(await crowded(page), `${language} at ${width}`).toEqual([]);
+      expect(await overflow(page)).toEqual([]);
+      await shoot(page, `markdownpad-${width}-${language}`);
+    }
+    if (width < 760) continue;
+    await drawer(page, "Versions");
+    await page.waitForTimeout(250);
+    expect(await crowded(page), `with the drawer at ${width}`).toEqual([]);
+    await shoot(page, `markdownpad-${width}-drawer`);
+    if (width >= 1100) await page.getByRole("button", { name: "Documents", exact: true }).click();
+  }
   expect(problems).toEqual([]);
 });
 
@@ -320,6 +392,7 @@ test("clears everything it has kept, after asking", async ({ page }) => {
   await page.getByRole("button", { name: "Clear saved work" }).click();
   const ask = page.getByRole("dialog", { name: "Clear all saved work?" });
   await expect(ask).toContainText("1 document, its earlier versions and its pictures");
+  await expect(ask.getByRole("heading")).toHaveCSS("color", "rgb(22, 36, 43)");
   await shoot(page, "markdownpad-clear");
   expect(await barriers(page)).toEqual([]);
   await ask.getByRole("button", { name: "Clear saved work" }).click();

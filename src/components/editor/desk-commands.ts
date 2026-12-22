@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 import { type Command, showPanel, useCommands } from "@/kit";
+import { useKitText } from "@/kit/i18n";
 import { blocks } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, moveLines, setHeading } from "@/lib/editor/commands";
 import { addColumn, addRow, removeColumn, removeRow, tidyTable } from "@/lib/editor/table";
@@ -26,6 +27,7 @@ export function useDeskCommands(): void {
   const { ready, activeId } = useDocs();
   const { viewMode, focusParagraph, typewriter, quiet } = useSettings();
   const { typed } = useSides();
+  const kit = useKitText();
   const alt = ready && altWorks();
   const doing = (run: (state: EditorState) => Edit | null) => () => write(run);
   const text = t("Text");
@@ -87,6 +89,8 @@ export function useDeskCommands(): void {
 
     ...ways.map(({ way, name, keys, also }) => ({ id: `export-${way}`, title: t(name), group: out, keys, also, run: () => void leave(way) })),
     { id: "help", title: t("Keyboard shortcuts"), run: () => showPanel("keys") },
+    // For the sheet of shortcuts, which knows this key only as Ctrl+K.
+    { id: "commands", title: kit("Search or run a command"), group: view, keys: "mod+shift+p", whileWriting: true, onlyKeys: true, run: () => showPanel("palette") },
   ];
   useCommands(ready ? commands : []);
 }

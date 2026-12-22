@@ -3,7 +3,9 @@
 import { Maximize } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { t } from "@/i18n";
+import { directionOf } from "@/lib/direction";
 import { cutAtHeadings, slideAt, STAGE } from "@/lib/markdown/stage";
+import { formatCount } from "@/lib/markdown/stats";
 import type { Doc } from "@/lib/storage/doc-store";
 import { useLocale } from "@/use-locale";
 import { desk, typedShows, useCell, useSettings, useSides } from "./desk";
@@ -23,6 +25,7 @@ export function DeckSide({ doc }: { doc: Doc }) {
   const list = useRef<HTMLOListElement>(null);
   const count = slides?.length ?? 0;
   const now = typed ? slideAt(slides ?? [], line - 1) : -1;
+  const dir = directionOf(doc.content);
   const number = (value: number) => value.toLocaleString(language);
 
   // Every slide is as wide as the list, so one number does for all of them.
@@ -52,7 +55,9 @@ export function DeckSide({ doc }: { doc: Doc }) {
   return (
     <div className="deck-side">
       <div className="running-head">
-        <p className="running-title">{count === 0 ? null : typed ? t("Slide {number} of {count}", { number: number(now + 1), count: number(count) }) : <span data-user-content="">{doc.title}</span>}</p>
+        <p className="running-title" translate="no">
+          {count === 0 ? null : typed ? t("Slide {number} of {count}", { number: number(now + 1), count: number(count) }) : formatCount(count, "{count} slide", "{count} slides")}
+        </p>
         <button type="button" className="btn small" disabled={count === 0} onClick={() => desk.showing.set(Math.max(0, now))}>
           <Maximize size={16} aria-hidden="true" />
           {t("Show full screen")}
@@ -63,7 +68,7 @@ export function DeckSide({ doc }: { doc: Doc }) {
         <ol className="deck-list" ref={list}>
           {slides?.map((slide, index) => (
             <li key={index} className="slide" data-now={index === now || undefined}>
-              <Stage html={slide.html} cover={slide.cover} theme={previewTheme} still />
+              <Stage html={slide.html} cover={slide.cover} theme={previewTheme} dir={dir} still />
               <button
                 type="button"
                 className="slide-pick"
@@ -89,7 +94,7 @@ export function DeckSide({ doc }: { doc: Doc }) {
           </div>
         ) : null}
       </div>
-      {slides && count > 0 ? <Show slides={slides} theme={previewTheme} /> : null}
+      {slides && count > 0 ? <Show slides={slides} theme={previewTheme} dir={dir} /> : null}
     </div>
   );
 }

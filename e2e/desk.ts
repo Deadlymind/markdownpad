@@ -48,6 +48,25 @@ export async function take(page: Page, name: RegExp): Promise<void> {
   await page.getByRole("dialog", { name: "Export" }).getByRole("button", { name }).click();
 }
 
+/** Controls that lie over each other or stick out of the window. */
+export const crowded = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    // What lies under an open sheet is not in use.
+    const scope = document.querySelector("dialog:modal") ?? document;
+    const parts = [...scope.querySelectorAll<HTMLElement>(".desk-bar :is(a, button, input), .toolbar button, .status > *, .running-head > *, .dock button, .drawer button, .drawer-head button")]
+      .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+      .map((element) => ({ element, box: element.getBoundingClientRect(), name: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 30) ?? element.className }))
+      .filter(({ box }) => box.width > 0 && box.height > 0);
+    return parts.flatMap(({ element, box, name }, index) => [
+      ...(box.left < -0.5 || box.right > innerWidth + 0.5 ? [`${name} sticks out`] : []),
+      ...parts
+        .slice(index + 1)
+        .filter((other) => !element.contains(other.element) && !other.element.contains(element))
+        .filter((other) => Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left) > 1 && Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top) > 1)
+        .map((other) => `${name} over ${other.name}`),
+    ]);
+  });
+
 /** What a screen reader or a weak eye would stumble over in the state the page is in. */
 export async function barriers(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

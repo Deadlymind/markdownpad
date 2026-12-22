@@ -1,7 +1,7 @@
 // The home page: one document on both sides of a line, which moves and can be written on.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { settle, shoot, sizes, watch } from "./site";
+import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const line = "[role=slider][aria-label='Line between the Markdown and the page']";
 
@@ -69,6 +69,44 @@ test.describe("the line on the home page", () => {
     await page.mouse.click(place.x + 1, place.y + place.height / 2);
     await page.keyboard.type("right ");
     await expect(hero.locator(".live-page > p").first()).toContainText("they turn right into type");
+    expect(problems).toEqual([]);
+  });
+
+  test("stands on the other side for whoever reads from the right", async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    for (const [language, size] of [["ar", "desktop"], ["ar", "phone"], ["de", "desktop"], ["de", "phone"]] as const) {
+      const { width } = sizes[size];
+      await page.setViewportSize(sizes[size]);
+      await page.goto(`/?lang=${language}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
+      const slider = page.locator(line);
+      await expect(slider).toHaveAttribute("aria-valuenow", "45");
+      await settle(page, 1200);
+      const box = await slider.boundingBox();
+      if (!box) throw new Error("no slider");
+      const share = (box.x + box.width / 2) / width;
+      expect(Math.abs(share - (language === "ar" ? 0.55 : 0.45))).toBeLessThan(0.02);
+      await shoot(page, `markdownpad-home-${language}-${size}`);
+      if (language !== "ar" || size !== "desktop") continue;
+      await slider.focus();
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect(slider).toHaveAttribute("aria-valuenow", "55");
+      await shoot(page, "markdownpad-home-ar-whole", true);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("fits windows between the usual ones", async ({ page }) => {
+    const problems = watch(page);
+    for (const [width, height] of [[1024, 768], [768, 1024], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "45");
+      await settle(page, 1200);
+      expect(await overflow(page)).toEqual([]);
+      await shoot(page, `markdownpad-home-${width}`);
+    }
     expect(problems).toEqual([]);
   });
 

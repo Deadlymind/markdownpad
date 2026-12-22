@@ -12,9 +12,11 @@ const literata = { family: "Literata", variable: "--font-literata" };
 const courier = { family: "Courier Prime", variable: "--font-courier" };
 const hanken = { family: "Hanken Grotesk", variable: "--font-hanken" };
 
+const bare = (name: string): string => name.trim().replace(/^["']|["']$/g, "");
+/** The first name of a font stack. */
+const leading = (stack: string): string => bare(stack.split(",")[0]);
 /** The name this site gives a typeface. The build may have changed it. */
-const nameOf = (variable: string): string =>
-  getComputedStyle(document.documentElement).getPropertyValue(variable).split(",")[0].trim().replace(/^["']|["']$/g, "");
+const nameOf = (variable: string): string => leading(getComputedStyle(document.documentElement).getPropertyValue(variable));
 
 /** "U+0000-00FF, U+0131" against the characters of a text. */
 export function covers(range: string, points: ReadonlySet<number>): boolean {
@@ -52,29 +54,42 @@ function dataUrl(address: string): Promise<string> {
   return found;
 }
 
-/** Every @font-face rule of this site, with the address its file is at. */
-function* faces(): Generator<{ family: string; style: string; weight: string; range: string; address: string }> {
+/** Every rule of this site, with the stylesheet it stands in. */
+function* rulesHere(): Generator<{ rule: CSSRule; sheet: CSSStyleSheet }> {
   for (const sheet of document.styleSheets) {
-    let rules: CSSRuleList;
     try {
-      rules = sheet.cssRules;
+      for (const rule of sheet.cssRules) yield { rule, sheet };
     } catch {
-      continue;
-    }
-    for (const rule of rules) {
-      if (!(rule instanceof CSSFontFaceRule)) continue;
-      const get = (name: string) => rule.style.getPropertyValue(name);
-      const file = /url\((["']?)([^"')]+)\1\)/.exec(get("src"))?.[2];
-      if (!file) continue;
-      yield {
-        family: get("font-family").replace(/^["']|["']$/g, ""),
-        style: get("font-style") || "normal",
-        weight: get("font-weight") || "400",
-        range: get("unicode-range"),
-        address: new URL(file, sheet.href ?? document.baseURI).href,
-      };
+      // A stylesheet that belongs to a browser extension keeps its rules to itself.
     }
   }
+}
+
+type Known = { family: string; style: string; weight: string; range: string; address: string };
+
+/** Every @font-face rule of this site, with the address its file is at. */
+function faces(): Known[] {
+  const found: Known[] = [];
+  for (const { rule, sheet } of rulesHere()) {
+    if (!(rule instanceof CSSFontFaceRule)) continue;
+    const get = (name: string) => rule.style.getPropertyValue(name);
+    const file = /url\((["']?)([^"')]+)\1\)/.exec(get("src"))?.[2];
+    if (!file) continue;
+    found.push({
+      family: bare(get("font-family")),
+      style: get("font-style") || "normal",
+      weight: get("font-weight").replace("normal", "400").replace("bold", "700") || "400",
+      range: get("unicode-range"),
+      address: new URL(file, sheet.href ?? document.baseURI).href,
+    });
+  }
+  return found;
+}
+
+/** An @font-face rule with its file inside. Without the file a page is still complete: it falls back to the next typeface. */
+async function carried({ style, weight, range, address }: Known, family: string): Promise<string> {
+  const file = await dataUrl(address).catch(() => null);
+  return file ? `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:swap;src:url(${file}) format("woff2")${range ? `;unicode-range:${range}` : ""}}` : "";
 }
 
 /** The @font-face rules an exported page needs, with the files inside them. */
@@ -90,21 +105,48 @@ export async function carriedFonts(html: string, theme: PreviewTheme): Promise<s
 
   const points = new Set<number>();
   for (const c of html.replace(/<[^>]*>/g, "")) points.add(c.codePointAt(0) ?? 0);
-  const all = [...faces()];
+  const all = faces();
   const rules = await Promise.all(
     wanted.flatMap((face) => {
       const name = nameOf(face.variable);
-      return all
-        .filter((one) => one.family === name && one.style === face.style && covers(one.range, points))
-        .map(async (one) => {
-          // Without one of the files the page is still complete: it falls back to the next typeface.
-          const file = await dataUrl(one.address).catch(() => null);
-          if (!file) return "";
-          return `@font-face{font-family:"${face.family}";font-style:${one.style};font-weight:${one.weight};font-display:swap;src:url(${file}) format("woff2")${one.range ? `;unicode-range:${one.range}` : ""}}`;
-        });
+      return all.filter((one) => one.family === name && one.style === face.style && covers(one.range, points)).map((one) => carried(one, face.family));
     }),
   );
   return rules.join("\n");
+}
+
+/**
+ * The stylesheet of the formulas, with the typefaces that these formulas use and no others. Which ones
+ * that are depends on rules for size, weight and slant, so the browser is asked, in a corner nobody sees.
+ */
+export async function carriedFormulas(html: string): Promise<string> {
+  if (!html.includes("katex-html")) return "";
+  const page = document.createElement("template");
+  page.innerHTML = html;
+  const corner = document.createElement("div");
+  corner.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden";
+  corner.append(...page.content.querySelectorAll(".katex-html"));
+  for (const formula of corner.children) formula.classList.add("katex");
+  document.body.append(corner);
+  const used = new Map<string, Set<string>>();
+  for (const element of corner.querySelectorAll("*")) {
+    if (![...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE)) continue;
+    const { fontFamily, fontStyle, fontWeight } = getComputedStyle(element);
+    const family = leading(fontFamily);
+    used.set(family, (used.get(family) ?? new Set<string>()).add(`${fontStyle} ${fontWeight}`));
+  }
+  corner.remove();
+
+  const all = faces();
+  const files = [...used].flatMap(([family, cuts]) => {
+    const own = all.filter((one) => one.family === family);
+    const exact = own.filter(({ style, weight }) => cuts.has(`${style} ${weight}`));
+    // A cut that does not exist is made by the browser from one that does.
+    return exact.length === cuts.size ? exact : own;
+  });
+  const rules: string[] = [];
+  for (const { rule } of rulesHere()) if (rule instanceof CSSStyleRule && /^(?:\.katex|body\b)/.test(rule.selectorText) && /katex/i.test(rule.cssText)) rules.push(rule.cssText);
+  return [...(await Promise.all(files.map((one) => carried(one, one.family)))), ...rules].join("\n");
 }
 
 /** Diagrams are drawn with the names this site gives its typefaces. An exported file knows the real ones. */

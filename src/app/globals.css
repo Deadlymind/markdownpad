@@ -345,6 +345,9 @@ html:not(.dark) .when-dark {
   .menu-item {
     min-height: 46px;
   }
+  .menu kbd {
+    display: none;
+  }
 }
 
 .tip {
@@ -475,6 +478,20 @@ html:not(.dark) .when-dark {
     display: inline-grid;
   }
 }
+@media (max-width: 380px) {
+  .site-header {
+    gap: 4px;
+    padding-inline: 12px 4px;
+  }
+  .site-header .brand {
+    gap: 8px;
+  }
+}
+@media (max-width: 345px) {
+  .site-header .brand span {
+    display: none;
+  }
+}
 
 .site-footer {
   display: grid;
@@ -557,19 +574,22 @@ html[dir="rtl"] .folio {
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
+/* The signs are for the eye. After the stroke stands what a screen reader says instead: nothing. */
 .folio-typed::before {
   content: "# ";
+  content: "# " / "";
   color: var(--pencil);
 }
-.folio-row h2 {
+.folio-row > h2 {
   padding-block: 0.1em;
   color: var(--on-plate);
   font: 400 clamp(1.05rem, 1.45vw, 1.3rem) / 1.36 var(--typed);
   letter-spacing: -0.02em;
   text-wrap: pretty;
 }
-.folio-row h2::before {
+.folio-row > h2::before {
   content: "## ";
+  content: "## " / "";
   color: var(--pencil);
 }
 .folio-text {
@@ -639,6 +659,13 @@ html[dir="rtl"] .folio {
   .folio-head > :last-child {
     padding-block: 26px 40px;
   }
+}
+
+/* The list of shortcuts names the keys of the palette under "Everywhere" as they are in other apps, and once
+   more without a name. Here Ctrl+K makes a link, and the right keys stand among the commands of the editor. */
+.k-shortcuts :is(section:last-child div:first-child:not(:only-child), div:has(> dt:empty)),
+.k-shortcuts section:not(:has(dt:not(:empty))) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

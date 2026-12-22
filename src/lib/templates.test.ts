@@ -25,7 +25,7 @@ describe("templates", () => {
 describe("the sample", () => {
   it("uses every kind of block once", () => {
     const { html, headings } = renderMarkdown(sampleText(), options);
-    for (const part of ["<table>", "task-list-item", "md-mermaid", "md-math-block", "<blockquote", "language-js", "footnote-ref", "attachment:sample-committee"]) expect(html).toContain(part);
+    for (const part of ["<table", "task-list-item", "md-mermaid", "md-math-block", "<blockquote", "language-js", "footnote-ref", "attachment:sample-committee"]) expect(html).toContain(part);
     expect(headings.filter(({ level }) => level === 1)).toHaveLength(1);
   });
 

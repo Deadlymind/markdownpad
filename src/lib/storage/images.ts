@@ -2,7 +2,7 @@ import { type Library, newId, type StoredImage } from "./db";
 
 /** Markdown refers to locally stored images as `attachment:<id>`. */
 export const ATTACHMENT_SCHEME = "attachment:";
-export const ATTACHMENT_RE = /attachment:([a-z0-9-]+)/gi;
+const ATTACHMENT_RE = /attachment:([a-z0-9-]+)/gi;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 /**

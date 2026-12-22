@@ -12,7 +12,7 @@ import { ago } from "@/lib/when";
 import { useLocale } from "@/use-locale";
 import { Menu, MenuItem, MenuLine, MenuTitle } from "../ui/menu";
 import { emptyFolder, foldersOf, moveDocument, newDocument, openDocument, removeDocument, renameDocument, renameFolder } from "./actions";
-import { desk, useCell, useDocs, withTyped } from "./desk";
+import { closeDrawer, desk, useCell, useDocs, withTyped } from "./desk";
 import { leave } from "./exports";
 import { useNow } from "./use-now";
 
@@ -122,7 +122,13 @@ function List({ docs, activeId }: { docs: readonly Doc[]; activeId: string | nul
             <MenuItem icon={<FolderInput size={18} aria-hidden="true" />} onPick={() => moveDocument(doc.id)}>
               {t("Move to a folder")}
             </MenuItem>
-            <MenuItem icon={<Download size={18} aria-hidden="true" />} onPick={() => void leave("markdown", doc)}>
+            <MenuItem
+              icon={<Download size={18} aria-hidden="true" />}
+              onPick={() => {
+                closeDrawer();
+                void leave("markdown", doc);
+              }}
+            >
               {t("Download Markdown")}
             </MenuItem>
             <MenuLine />
@@ -137,6 +143,7 @@ function List({ docs, activeId }: { docs: readonly Doc[]; activeId: string | nul
 }
 
 function Folder({ name, docs, activeId }: { name: string; docs: readonly Doc[]; activeId: string | null }) {
+  const language = useLocale();
   const shut = useCell(closed).has(name);
   const toggle = () => {
     const next = new Set(closed.get());
@@ -149,7 +156,7 @@ function Folder({ name, docs, activeId }: { name: string; docs: readonly Doc[]; 
         <button type="button" aria-expanded={!shut} onClick={toggle}>
           {shut ? <ChevronRight size={17} aria-hidden="true" className="turn" /> : <ChevronDown size={17} aria-hidden="true" />}
           <span data-user-content="">{name}</span>
-          <small translate="no">{docs.length.toLocaleString()}</small>
+          <small translate="no">{docs.length.toLocaleString(language)}</small>
         </button>
         <Menu label={t("Actions for {title}", { title: name })} tip={t("More")} className="icon doc-more" align="end" face={<Ellipsis size={18} aria-hidden="true" />}>
           <MenuItem icon={<Plus size={18} aria-hidden="true" />} onPick={() => newDocument({ folder: name })}>

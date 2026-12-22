@@ -82,7 +82,7 @@ export const documentCss = `
 .md-body li.task-list-item { list-style: none; }
 .md-body .task-list-item-checkbox {
   appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 0.95em; height: 0.95em;
-  margin-block: 0; margin-inline: -1.6em 0.65em; vertical-align: -0.12em;
+  margin-block: 0; margin-inline: -1.6em 0.65em; vertical-align: -0.12em; font: inherit;
   border: 1.5px solid var(--md-muted); border-radius: 2px; background: none;
 }
 .md-body .task-list-item-checkbox:checked { border-color: var(--md-link); background: var(--md-link) ${TICK} center / 100% no-repeat; }

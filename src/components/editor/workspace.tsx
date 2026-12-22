@@ -25,7 +25,7 @@ import { TypedSide } from "./typed-side";
 
 const { store, history, page, stats, sync, suggestions } = desk;
 
-/** Words are counted this long after the last key. */
+/** While someone types, words are counted no more often than this. */
 const COUNT_PAUSE = 250;
 
 /** The room where documents are written: the typed side, the line, and the page on the other side of it. */
@@ -99,14 +99,16 @@ function Sides({ doc }: { doc: Doc }) {
     page.show({ doc: doc.id, text: doc.content, language, look: previewTheme, dark: resolvedTheme === "dark", math, mermaid });
   }, [doc.id, doc.content, language, previewTheme, resolvedTheme, math, mermaid]);
 
-  // Another document is counted at once, typing a moment later.
-  const counted = useRef("");
+  // The number follows the text without counting a long one for every key.
+  const next = useRef(0);
   useEffect(() => {
     const count = () => {
-      counted.current = doc.id;
+      const start = performance.now();
       stats.set(computeStats(doc.content, language));
+      const end = performance.now();
+      next.current = end + COUNT_PAUSE + 4 * (end - start);
     };
-    const timer = setTimeout(count, counted.current === doc.id ? COUNT_PAUSE : 0);
+    const timer = setTimeout(count, Math.max(0, next.current - performance.now()));
     return () => clearTimeout(timer);
   }, [doc.id, doc.content, language]);
 

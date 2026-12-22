@@ -16,7 +16,7 @@ const IDLE = 2400;
 /** A finger that moved this far was turning the page. */
 const SWIPE = 40;
 
-type Props = { slides: readonly FinishedSlide[]; theme: PreviewTheme };
+type Props = { slides: readonly FinishedSlide[]; theme: PreviewTheme; dir: "ltr" | "rtl" };
 
 /** The slides over the whole screen, turned by keys, by tapping or by swiping. */
 export function Show(props: Props) {
@@ -63,7 +63,7 @@ export function Show(props: Props) {
   );
 }
 
-function Screen({ slides, theme, at }: Props & { at: number }) {
+function Screen({ slides, theme, dir, at }: Props & { at: number }) {
   const language = useLocale();
   const screen = useRef<HTMLDivElement>(null);
   const from = useRef<number | null>(null);
@@ -145,12 +145,12 @@ function Screen({ slides, theme, at }: Props & { at: number }) {
     >
       {before ? (
         <div key={turn.before} className="show-part" data-part="before">
-          <Stage html={before.html} cover={before.cover} theme={theme} still />
+          <Stage html={before.html} cover={before.cover} theme={theme} dir={dir} still />
         </div>
       ) : null}
       {now ? (
         <div key={turn.now} className="show-part" data-part="now">
-          <Stage html={now.html} cover={now.cover} theme={theme} />
+          <Stage html={now.html} cover={now.cover} theme={theme} dir={dir} />
         </div>
       ) : null}
       <p className="unseen" role="status">

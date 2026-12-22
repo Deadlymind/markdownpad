@@ -107,7 +107,7 @@ function padded(text: string, width: number, align: Align): string {
 }
 
 /** The table as text, and where the cell (row, column) ended up in it. */
-export function writeTable({ rows, align, indent }: Pick<Table, "rows" | "align" | "indent">, row = 0, column = 0): { text: string; from: number; to: number } {
+function writeTable({ rows, align, indent }: Pick<Table, "rows" | "align" | "indent">, row = 0, column = 0): { text: string; from: number; to: number } {
   const widths = align.map((_, c) => Math.max(3, ...rows.map((cells) => columnsOf(cells[c])).filter((width) => width <= WIDEST)));
   let text = "";
   let from = 0;

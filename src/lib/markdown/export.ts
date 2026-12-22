@@ -4,12 +4,12 @@ import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
 import type { ImageStore } from "@/lib/storage/images";
 import { loadHighlighter, renderMarkdown, renderSlides } from "./engine";
-import { enhance } from "./enhance";
+import { type EnhanceOptions, enhance } from "./enhance";
 import { deckHtml } from "./deck";
 import { lowerTitles } from "./patch";
 import { sanitizeHtml } from "./sanitize";
 import { documentCss, exportPageCss } from "./styles";
-import { carriedFonts, withRealNames } from "./typeface";
+import { carriedFonts, carriedFormulas, withRealNames } from "./typeface";
 
 export type ExportOptions = {
   theme: PreviewTheme;
@@ -31,11 +31,11 @@ const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(da
 // data-rendered stays: the stylesheet greys out and shrinks any formula without it.
 const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
 
-/** Sanitised, code highlighted, maths as MathML, diagrams as inline SVG, pictures inside. */
-async function finish(html: string, { theme, images, here = false }: ExportOptions): Promise<string> {
+/** Sanitised, code highlighted, formulas typeset, diagrams as inline SVG, pictures inside. */
+async function finish(html: string, { theme, images, here = false }: ExportOptions, mathOutput: EnhanceOptions["mathOutput"]): Promise<string> {
   const root = document.createElement("div");
   root.innerHTML = sanitizeHtml(html);
-  await enhance(root, { images, imageMode: here ? "object" : "data", mathOutput: "mathml", look: theme, dark: false, interactive: false });
+  await enhance(root, { images, imageMode: here ? "object" : "data", mathOutput, look: theme, dark: false, interactive: false });
   // The page around it already has a first-level heading.
   if (here) lowerTitles(root);
   for (const el of root.querySelectorAll("*")) {
@@ -44,15 +44,15 @@ async function finish(html: string, { theme, images, here = false }: ExportOptio
   return root.innerHTML;
 }
 
-/** The finished HTML of a document. It depends on nothing outside itself but the stylesheet. */
-export async function renderDocumentHtml(source: string, options: ExportOptions): Promise<string> {
+/** The finished HTML of a document. Word processors and other websites know MathML, but not the stylesheet of the formulas. */
+export async function renderDocumentHtml(source: string, options: ExportOptions, mathOutput: EnhanceOptions["mathOutput"] = "mathml"): Promise<string> {
   const reading = { math: options.math, mermaid: options.mermaid, bodyOnly: true };
   let result = renderMarkdown(source, reading);
   if (result.needsHighlighter) {
     await loadHighlighter().catch(() => undefined);
     result = renderMarkdown(source, reading);
   }
-  return finish(result.html, options);
+  return finish(result.html, options, mathOutput);
 }
 
 /** The document as other programs like to have it pasted, and as plain text beside it. */
@@ -62,8 +62,8 @@ export async function richText(source: string, options: ExportOptions): Promise<
 
 /** A whole page in one file, typefaces included. */
 export async function standaloneHtml(title: string, source: string, options: ExportOptions): Promise<string> {
-  const body = await renderDocumentHtml(source, options);
-  const fonts = await carriedFonts(body, options.theme);
+  const body = await renderDocumentHtml(source, options, "htmlAndMathml");
+  const [fonts, formulas] = await Promise.all([carriedFonts(body, options.theme), carriedFormulas(body)]);
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(locale())}" dir="${directionOf(source)}">
 <head>
@@ -71,7 +71,7 @@ export async function standaloneHtml(title: string, source: string, options: Exp
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="MarkdownPad">
 <title>${escapeHtml(title)}</title>
-<style>${fonts}${exportPageCss}${documentCss}</style>
+<style>${fonts}${formulas}${exportPageCss}${documentCss}</style>
 </head>
 <body>
 <article class="md-body md-theme-${options.theme}">
@@ -92,14 +92,15 @@ export async function finishedSlides(source: string, options: ExportOptions): Pr
     result = renderSlides(source, reading);
   }
   const slides: FinishedSlide[] = [];
-  for (const slide of result.slides) slides.push({ ...slide, html: await finish(slide.html, options) });
+  for (const slide of result.slides) slides.push({ ...slide, html: await finish(slide.html, options, "htmlAndMathml") });
   return slides;
 }
 
 /** The slides in one file that shows itself: keys, taps, full screen, and one slide a page on paper. */
 export async function slidesHtml(title: string, source: string, options: ExportOptions): Promise<string> {
   const slides = await finishedSlides(source, options);
-  const fonts = await carriedFonts(slides.map(({ html }) => html).join("\n"), options.theme);
+  const all = slides.map(({ html }) => html).join("\n");
+  const fonts = (await Promise.all([carriedFonts(all, options.theme), carriedFormulas(all)])).join("\n");
   return deckHtml({ title, fonts, theme: options.theme, language: locale(), direction: directionOf(source), slides: slides.map((slide) => ({ ...slide, html: withRealNames(slide.html) })) });
 }
 

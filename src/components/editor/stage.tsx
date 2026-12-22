@@ -7,12 +7,13 @@ import type { PreviewTheme } from "@/lib/settings";
 
 type Props = Pick<FinishedSlide, "html" | "cover"> & {
   theme: PreviewTheme;
+  dir: "ltr" | "rtl";
   /** A small picture of a slide, which is not read and not clicked. */
   still?: boolean;
 };
 
 /** One slide at its full size of 1280 by 720. Whoever shows it says how much smaller it stands there. */
-export const Stage = memo(function Stage({ html, cover, theme, still = false }: Props) {
+export const Stage = memo(function Stage({ html, cover, theme, dir, still = false }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = stage.current;
@@ -34,7 +35,7 @@ export const Stage = memo(function Stage({ html, cover, theme, still = false }: 
   return (
     <div ref={stage} className="md-stage" data-preview="" translate="no" inert={still} aria-hidden={still || undefined}>
       {/* Made by the same function as the exported slides, which cleans it. */}
-      <div className={`md-body md-light md-theme-${theme}${cover ? " md-cover" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />
+      <div dir={dir} className={`md-body md-light md-theme-${theme}${cover ? " md-cover" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
 });

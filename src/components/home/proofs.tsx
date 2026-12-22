@@ -4,6 +4,7 @@ import { Clipboard, Download, FileText, Presentation, Printer } from "lucide-rea
 import { type ReactNode, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
+import { directionOf } from "@/lib/direction";
 import { deriveTitle } from "@/lib/title";
 import { useLocale } from "@/use-locale";
 
@@ -16,8 +17,10 @@ const asPicture = (html: string) =>
     .replace(/<\/h1>/g, "</p>")
     .replace(/\s(?:id|data-line|aria-label)="[^"]*"/g, "");
 
-function Sheet({ html, look = "md-theme-serif", cover = false }: { html: string; look?: string; cover?: boolean }) {
-  return <div className={`md-body md-light ${look} ${cover ? "md-cover" : ""}`} data-user-content="" dangerouslySetInnerHTML={{ __html: html }} />;
+type SheetProps = { html: string; dir: "ltr" | "rtl"; look?: string; cover?: boolean };
+
+function Sheet({ html, dir, look = "md-theme-serif", cover = false }: SheetProps) {
+  return <div dir={dir} className={`md-body md-light ${look} ${cover ? "md-cover" : ""}`} data-user-content="" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /** What the visitor wrote at the top of the page, as the four things it can leave as. */
@@ -25,6 +28,7 @@ export function Proofs({ source, html }: { source: string; html: string }) {
   useLocale();
   const [busy, setBusy] = useState<Way | null>(null);
   const picture = useMemo(() => asPicture(html), [html]);
+  const dir = directionOf(source);
   const slides = useMemo(() => picture.split(/<hr\b[^>]*>/).filter((part) => part.trim()), [picture]);
 
   const leave = async (way: Way) => {
@@ -67,7 +71,7 @@ export function Proofs({ source, html }: { source: string; html: string }) {
       <article className="proof proof-paper">
         <div className="proof-frame" aria-hidden="true" inert>
           <div className="proof-sheet">
-            <Sheet html={picture} />
+            <Sheet html={picture} dir={dir} />
             <span className="proof-folio">1</span>
           </div>
         </div>
@@ -81,7 +85,7 @@ export function Proofs({ source, html }: { source: string; html: string }) {
           {slides.slice(0, 2).map((slide, index) => (
             <div key={index} className="proof-frame">
               <div className="proof-sheet md-stage">
-                <Sheet html={slide} cover={index === 0} />
+                <Sheet html={slide} dir={dir} cover={index === 0} />
               </div>
             </div>
           ))}
@@ -94,7 +98,7 @@ export function Proofs({ source, html }: { source: string; html: string }) {
       <article className="proof proof-web">
         <div className="proof-frame" aria-hidden="true" inert>
           <div className="proof-sheet">
-            <Sheet html={picture} />
+            <Sheet html={picture} dir={dir} />
           </div>
         </div>
         <h3>{t("On the web")}</h3>
@@ -105,11 +109,11 @@ export function Proofs({ source, html }: { source: string; html: string }) {
       <article className="proof proof-message">
         <div className="proof-frame" aria-hidden="true" inert>
           <div className="proof-sheet">
-            <Sheet html={picture} look="md-theme-github" />
+            <Sheet html={picture} dir={dir} look="md-theme-github" />
           </div>
         </div>
         <h3>{t("In a message")}</h3>
-        <p>{t("Headings, lists and tables arrive in your e-mail or word processor as headings, lists and tables.")}</p>
+        <p>{t("Headings, lists and tables arrive in your email or word processor as headings, lists and tables.")}</p>
         {button("rich", t("Copy as rich text"), <Clipboard size={18} aria-hidden="true" />)}
       </article>
 

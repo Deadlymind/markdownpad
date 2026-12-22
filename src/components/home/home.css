@@ -400,8 +400,18 @@ html[dir="rtl"] .live-typed {
   html[dir="rtl"] .hero-go {
     background: linear-gradient(to left, var(--plate) var(--x), var(--paper) 0);
   }
+  /* The line runs on behind the button. */
+  .hero-go::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--x) - 1.5px);
+    width: 3px;
+    background: var(--ink);
+  }
   .hero-go > div {
-    position: static;
+    position: relative;
+    bottom: auto;
     display: flex;
     flex-wrap: wrap;
     max-width: none;

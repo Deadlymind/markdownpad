@@ -83,6 +83,8 @@ export async function openSample(): Promise<void> {
 export async function removeDocument(id: string): Promise<void> {
   const doc = store.remove(id);
   if (!doc) return;
+  // Under a drawer that lies over the text, the message with the way back could not be reached.
+  closeDrawer();
   const versions = await history.forget(id).catch((): Version[] => []);
   toast(t("Deleted “{title}”", { title: doc.title }), {
     duration: 8000,
@@ -137,6 +139,7 @@ export function renameFolder(folder: string): void {
 export function emptyFolder(folder: string): void {
   const inside = store.getSnapshot().docs.filter((doc) => doc.folder === folder).map(({ id }) => id);
   store.renameFolder(folder);
+  closeDrawer();
   toast(t("Removed the folder “{folder}”. Its documents are still here.", { folder }), {
     duration: 8000,
     action: {
@@ -177,6 +180,7 @@ export async function removeVersion(version: Version): Promise<void> {
   if (desk.compared.get()?.id === version.id) desk.compared.set(null);
   try {
     await history.remove(version);
+    closeDrawer();
     toast("Version deleted", { duration: 8000, action: { label: "Undo", onClick: () => void history.put([version]).catch(() => undefined) } });
   } catch {
     toast.error("That did not work");
@@ -187,6 +191,7 @@ export async function removeVersion(version: Version): Promise<void> {
 export async function restoreVersion(version: Version): Promise<void> {
   const doc = active();
   if (!doc || doc.id !== version.doc) return;
+  closeDrawer();
   await history.keep(doc, "before").catch(() => false);
   const before = doc.content;
   const put = (text: string) => withTyped(() => writer.run(({ value }) => ({ from: 0, to: value.length, insert: text, selStart: 0, selEnd: 0 })));

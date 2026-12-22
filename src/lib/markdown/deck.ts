@@ -23,6 +23,8 @@ html, body { margin: 0; background: #fff; }
 .deck.on .md-stage.now { visibility: visible; }
 .deck.on + .line { display: block; position: fixed; inset-inline-start: 0; bottom: 0; height: 4px; width: 0; background: #00729c; transition: width 180ms; }
 @media (prefers-reduced-motion: reduce) { .line { transition: none !important; } }
+/* On a phone held upright the slide is a small sheet, so the room around it goes dark. */
+@media screen and (orientation: portrait) { html, body { background: #0f1c22; } }
 @page { size: 1280px 720px; margin: 0; }
 @media print {
   .deck.on { position: static; overflow: visible; }

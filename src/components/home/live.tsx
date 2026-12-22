@@ -101,7 +101,7 @@ export function Live({ source, html, label, folio, running, className = "", lead
         <em>{running ?? deriveTitle(source)}</em>
         <span>{folio}</span>
       </p>
-      <div ref={page} className="live-page md-body md-theme-serif" dangerouslySetInnerHTML={{ __html: html }} />
+      <div ref={page} dir="ltr" className="live-page md-body md-theme-serif" dangerouslySetInnerHTML={{ __html: html }} />
       <div ref={marks} className="live-marks" aria-hidden="true" />
       <div ref={typed} className="live-typed" aria-hidden="true" translate="no" />
       <textarea

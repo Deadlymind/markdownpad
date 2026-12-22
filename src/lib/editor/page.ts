@@ -11,6 +11,8 @@ export type Wish = { doc: string; text: string; language: string; look: PreviewT
 
 const SHORTEST = 30;
 const LONGEST = 500;
+/** Whoever types without a pause sees the page follow after this time at the latest. */
+const PATIENCE = 1500;
 /** Blocks that scroll sideways when they are too wide, and then have to be reachable by keyboard. */
 const WIDE = "pre, table, .md-math-block, .md-mermaid";
 
@@ -31,6 +33,8 @@ export class PageView {
   readonly headings = new Cell<readonly Heading[]>([]);
   /** Counts up whenever something on the page may have moved. */
   readonly moved = new Cell(0);
+  /** The chapter that has gone out at the top, null while the beginning is in sight, "" where there are no chapters. */
+  readonly chapter = new Cell<string | null>(null);
 
   private readonly images: ImageStore;
   private body: HTMLElement | null = null;
@@ -40,6 +44,8 @@ export class PageView {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** How long the last page took. A heavy one is made less often. */
   private took = 8;
+  /** Since when a change has been waiting to be shown. */
+  private since: number | null = null;
   private round = 0;
 
   constructor(images: ImageStore) {
@@ -52,9 +58,17 @@ export class PageView {
     this.shown = null;
     const resized = new ResizeObserver(() => this.settle());
     resized.observe(body);
+    let asked = 0;
+    const scrolled = () => {
+      cancelAnimationFrame(asked);
+      asked = requestAnimationFrame(() => this.place());
+    };
+    frame.addEventListener("scroll", scrolled, { passive: true });
     if (this.wish) this.set();
     return () => {
       resized.disconnect();
+      frame.removeEventListener("scroll", scrolled);
+      cancelAnimationFrame(asked);
       clearTimeout(this.timer);
       this.body = this.frame = null;
     };
@@ -73,12 +87,19 @@ export class PageView {
     const before = this.wish;
     this.wish = wish;
     clearTimeout(this.timer);
-    if (!before || before.doc !== wish.doc || before.text === wish.text) this.set();
-    else this.timer = setTimeout(() => this.set(), Math.min(LONGEST, Math.max(SHORTEST, this.took * 4)));
+    if (!before || before.doc !== wish.doc || before.text === wish.text) {
+      this.set();
+      return;
+    }
+    const now = performance.now();
+    this.since ??= now;
+    const pause = Math.min(LONGEST, Math.max(SHORTEST, this.took * 4));
+    this.timer = setTimeout(() => this.set(), Math.max(0, Math.min(pause, this.since + PATIENCE - now)));
   }
 
   private set(): void {
     const { wish, body } = this;
+    this.since = null;
     if (!wish) return;
     const start = performance.now();
     const result = renderMarkdown(wish.text, { math: wish.math, mermaid: wish.mermaid });
@@ -122,6 +143,26 @@ export class PageView {
       }
     }
     this.moved.set(this.moved.get() + 1);
+    this.place();
+  }
+
+  /** Finds the chapter the upper edge of the page is in. */
+  private place(): void {
+    const { frame, body } = this;
+    if (!frame || !body) return;
+    const edge = frame.getBoundingClientRect().top + 4;
+    const titles = body.querySelectorAll<HTMLElement>(":scope > :is(h1, h2)");
+    // They stand one under the other, so halving finds the last one above the edge.
+    let low = 0;
+    let high = titles.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (titles[middle].getBoundingClientRect().bottom <= edge) low = middle + 1;
+      else high = middle;
+    }
+    const last = low > 0 ? titles[low - 1] : undefined;
+    const known = last && this.headings.get().find(({ slug }) => slug === last.id);
+    this.chapter.set(last ? (known?.text ?? last.textContent ?? "") : frame.scrollTop > 40 ? "" : null);
   }
 
   /** Scrolls to an element of the page, inside the page. */

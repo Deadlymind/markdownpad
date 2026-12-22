@@ -84,7 +84,7 @@ export const useTight = () => useSyncExternalStore(watchTight, isTight, wide);
 export type Sides = { typed: boolean; page: boolean; deck: boolean };
 
 /** Which sides are on screen. A narrow one has no room for two. */
-export function sidesOf(mode: ViewMode, one: boolean): Sides {
+function sidesOf(mode: ViewMode, one: boolean): Sides {
   return {
     typed: mode === "editor" || mode === "split" || (mode === "slides" && !one),
     page: mode === "preview" || (mode === "split" && !one),

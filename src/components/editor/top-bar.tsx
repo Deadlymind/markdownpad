@@ -79,9 +79,15 @@ function MorePanel() {
       <FindItem />
       <MenuLine />
       <SettingsForm>
-        <div className="setting-group setting-places">
-          <LanguageMenu />
-          <ThemeButton />
+        <div className="setting-group">
+          <div className="setting">
+            <span>{t("Language")}</span>
+            <LanguageMenu />
+          </div>
+          <div className="setting">
+            <span>{t("Theme")}</span>
+            <ThemeButton />
+          </div>
         </div>
       </SettingsForm>
       <MenuLine />

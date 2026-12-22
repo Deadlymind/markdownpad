@@ -283,7 +283,7 @@ export function place(source: string, seen: Seen, face: Face): Placed {
 }
 
 /** The item an offset of the source belongs to: the one it is in, or the last one before it on its line. */
-export function itemAt(items: readonly Item[], source: string, offset: number): Item | null {
+function itemAt(items: readonly Item[], source: string, offset: number): Item | null {
   let low = 0;
   let high = items.length - 1;
   while (low < high) {

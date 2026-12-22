@@ -296,7 +296,7 @@ const newEnv = (options: RenderOptions): Env => ({ headings: [], options, needsH
  * Takes the front matter ("title: …" between two rows of dashes) off the top. Its lines are
  * emptied rather than removed, so every other line keeps its number.
  */
-export function splitFrontMatter(source: string): { front: [name: string, value: string][]; body: string } {
+function splitFrontMatter(source: string): { front: [name: string, value: string][]; body: string } {
   if (!source.startsWith("---")) return { front: [], body: source };
   const lines = source.split("\n");
   const end = frontMatterEnd(lines);

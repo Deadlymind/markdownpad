@@ -33,6 +33,7 @@ export function PageSide({ doc }: { doc: Doc }) {
   useLocale();
   const { previewTheme } = useSettings();
   const { readingMinutes } = useCell(desk.stats);
+  const chapter = useCell(desk.page.chapter);
   const frame = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => (frame.current && body.current ? desk.page.attach(frame.current, body.current) : undefined), []);
@@ -66,8 +67,9 @@ export function PageSide({ doc }: { doc: Doc }) {
   return (
     <div className="page-side">
       <div className="running-head">
+        {/* As in a book, where nothing stands above the first page of the first chapter. */}
         <p className="running-title" data-user-content="">
-          {doc.title}
+          {chapter === null ? null : <span key={chapter}>{chapter || doc.title}</span>}
         </p>
         <p className="running-time" translate="no">
           {formatReadingTime(readingMinutes)}

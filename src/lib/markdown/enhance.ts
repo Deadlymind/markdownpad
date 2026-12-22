@@ -14,7 +14,7 @@ export type EnhanceOptions = {
   images: ImageStore | null;
   /** `object` uses blob URLs (the live preview); `data` inlines the bytes (exports). */
   imageMode: "object" | "data";
-  /** HTML output needs the KaTeX stylesheet; MathML is self-contained and is used for exports. */
+  /** HTML looks the same everywhere but needs the KaTeX stylesheet. MathML stands by itself, for the clipboard. */
   mathOutput: "htmlAndMathml" | "mathml";
   /** Diagrams are drawn in the colours and the typeface of the page they stand on. */
   look: PreviewTheme;

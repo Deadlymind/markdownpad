@@ -55,7 +55,17 @@ function List({ offer: { slash, blocks, at } }: { offer: Offer }) {
   }, []);
 
   return (
-    <div ref={list} id="suggestions" popover="manual" role="listbox" aria-label={t("Insert")} className="menu suggestions">
+    <div
+      ref={list}
+      id="suggestions"
+      popover="manual"
+      role="listbox"
+      tabIndex={0}
+      aria-label={t("Insert")}
+      className="menu suggestions"
+      // The text box must not lose the focus, or a phone puts its keyboard away.
+      onMouseDown={(event) => event.preventDefault()}
+    >
       {blocks.map((block, index) => (
         <div
           key={block.id}
@@ -63,8 +73,6 @@ function List({ offer: { slash, blocks, at } }: { offer: Offer }) {
           role="option"
           aria-selected={index === at}
           className="menu-item"
-          // The text box must not lose the focus, or a phone puts its keyboard away.
-          onMouseDown={(event) => event.preventDefault()}
           onPointerMove={() => desk.suggestions.point(index)}
           onClick={() => desk.suggestions.pick(index)}
         >

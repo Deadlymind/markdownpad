@@ -18,10 +18,23 @@ test.describe("on a computer", () => {
     await expect(paper.locator("tbody tr")).toHaveCount(5);
     await expect(paper.locator(".md-mermaid svg")).toBeVisible({ timeout: 30_000 });
 
+    // Above the page stands the chapter it is in, and nothing while the title itself is in sight.
+    const running = page.locator(".page-side .running-title");
+    await expect(running).toHaveText("");
+    await paper.getByRole("heading", { name: "Who does what" }).evaluate((title) => {
+      const frame = title.closest(".page-frame");
+      if (frame) frame.scrollTop += title.getBoundingClientRect().bottom - frame.getBoundingClientRect().top + 8;
+    });
+    await expect(running).toHaveText("Who does what");
+    await paper.evaluate((frame) => {
+      frame.scrollTop = 0;
+    });
+    await expect(running).toHaveText("");
+
     await text.focus();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("The comma asked for a pause.");
-    await expect(paper.locator("p").last()).toContainText("The comma asked for a pause.");
+    await expect(paper.locator("p", { hasText: "The comma asked for a pause." })).toBeVisible();
     await page.keyboard.press("Control+z");
     await expect(paper).not.toContainText("asked for a pause");
     await page.keyboard.press("Control+Shift+z");
@@ -72,6 +85,9 @@ test.describe("on a computer", () => {
     expect(web.name).toBe(`${TITLE}.html`);
     for (const part of [`<title>${TITLE}</title>`, "<table", "<math", "<svg", "@font-face", "data:image/svg+xml;base64,"]) expect(web.text).toContain(part);
     expect(web.text).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org)/);
+    // The formula carries its own typefaces, and only those it uses.
+    expect(web.text).toContain('@font-face{font-family:"KaTeX_Main"');
+    expect(web.text).not.toContain('@font-face{font-family:"KaTeX_Fraktur"');
 
     const deck = await download(/Slides/);
     expect(deck.name).toBe(`${TITLE}.slides.html`);
@@ -82,6 +98,8 @@ test.describe("on a computer", () => {
     const loud = watch(paper);
     await paper.setContent(web.text);
     await settle(paper);
+    await expect(paper.locator(".katex-html").first()).toBeVisible();
+    expect(await paper.evaluate(() => [...document.fonts].filter(({ family, status }) => /KaTeX_Main/.test(family) && status === "loaded").length)).toBeGreaterThan(0);
     await shoot(paper, "markdownpad-exported-page", true);
     writeFileSync("e2e/.shots/markdownpad-exported.pdf", await paper.pdf({ preferCSSPageSize: true }));
     await paper.setContent(deck.text);
@@ -174,9 +192,14 @@ test.describe("on a computer", () => {
     };
     const focused = (selector: string) => () => page.evaluate((wanted) => document.activeElement?.matches(wanted) ?? false, selector);
     await reach(focused("textarea"));
-    await page.keyboard.type("# ");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- Written without a mouse");
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
-    await expect(text).toBeFocused();
+    await page.keyboard.type("from the first key to the last");
+    await expect(text).toHaveValue(/\n- Written without a mouse\n {2}- from the first key to the last$/);
     await page.keyboard.press("Escape");
     await reach(focused(".cutline"), 12);
 
@@ -266,6 +289,16 @@ test.describe("on a phone", () => {
     await expect(page.getByLabel("Document title")).toHaveValue("Pancakes for two");
     await page.waitForTimeout(300);
     await shoot(page, "markdownpad-phone-recipe");
+
+    // The way back from a deletion is within reach, not under the drawer.
+    await drawer(page, "Documents");
+    await list.getByRole("button", { name: "Actions for Pancakes for two" }).tap();
+    await page.getByRole("menuitem", { name: "Delete" }).tap();
+    await expect(page.getByLabel("Document title")).toHaveValue(`${TITLE}, on the train`);
+    await page.waitForTimeout(200);
+    await shoot(page, "markdownpad-phone-deleted");
+    await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).tap();
+    await expect(page.getByLabel("Document title")).toHaveValue("Pancakes for two");
 
     await page.getByRole("button", { name: "More", exact: true }).tap();
     await page.waitForTimeout(200);

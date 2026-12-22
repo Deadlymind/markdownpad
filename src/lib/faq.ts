@@ -33,7 +33,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What is in the exported HTML file?",
-    a: "The text with its formatting, the typefaces, images added from your device, formulas in MathML and diagrams in SVG, all in one file and without scripts. Images added by URL still load from their original website. The slides are the exception: their file holds a few lines of script that turn the slides.",
+    a: "The text with its formatting, the typefaces, images added from your device, formulas and diagrams, all in one file and without scripts. Images added by URL still load from their original website. The slides are the exception: their file holds a few lines of script that turn the slides.",
   },
   {
     q: "What does \"copy as rich text\" do?",
