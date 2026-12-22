@@ -61,5 +61,7 @@ export function formatReadingTime(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   const params = { hours: hours.toLocaleString(lang), minutes: rest.toLocaleString(lang) };
-  return rest ? t("{hours} h {minutes} min read", params) : t("{hours} h read", params);
+  // The English abbreviation is invariant, but some locales spell out the hour unit.
+  const template = rest ? "{hours} h {minutes} min read" : "{hours} h read";
+  return plural(hours, template, template, params);
 }

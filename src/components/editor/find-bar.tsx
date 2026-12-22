@@ -32,6 +32,14 @@ type Props = {
   onClose(): void;
 };
 
+function patternHint(message: string, lang: string) {
+  if (lang === "en") return message;
+  if (/unterminated (?:group|character class)|unmatched|missing closing/i.test(message)) {
+    return t("Check that all brackets and parentheses are paired.");
+  }
+  return t("Check the syntax of your regular expression.");
+}
+
 const field =
   "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
 
@@ -136,7 +144,7 @@ export function FindBar({ state, result, queryRef, onChange, onStep, onReplace, 
             role="status"
             translate="no"
             aria-live="polite"
-            title={result.error ? `${t("Invalid pattern")} — ${result.error}` : undefined}
+            title={result.error ? `${t("Invalid pattern")} — ${patternHint(result.error, lang)}` : undefined}
           >
             {status}
           </span>

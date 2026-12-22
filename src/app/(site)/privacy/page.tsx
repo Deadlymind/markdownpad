@@ -32,7 +32,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "MarkdownPad does not use tracking or advertising cookies. Besides your documents, three small things are kept in your browser's local storage: your light or dark theme, your editor settings (view mode, preview theme and similar choices) and which document was open last.",
+      "MarkdownPad does not use tracking or advertising cookies. Your browser remembers your language, theme, editor settings and the last document you opened on this device.",
     ],
   },
   {

@@ -66,7 +66,7 @@ export function SplitExample() {
             {t("Area:")} <bdi dir="ltr"><Syn>$</Syn>A = \pi r^2<Syn>$</Syn></bdi>
           </Src>
         </div>
-        <div dir={rtl() ? "rtl" : "ltr"} className="overflow-x-auto p-6 text-[15px] leading-relaxed" aria-hidden="true">
+        <div dir={rtl() ? "rtl" : "ltr"} className="min-w-0 overflow-x-auto p-4 text-[15px] leading-relaxed sm:p-6" aria-hidden="true">
           <div className="border-b pb-2 font-sans text-2xl font-semibold">{t("Release notes")}</div>
           <p className="mt-3">
             <Release />
@@ -83,24 +83,24 @@ export function SplitExample() {
               </li>
             ))}
           </ul>
-          <table className="mt-4 border-collapse text-sm">
+          <table className="mt-4 max-w-full border-collapse text-xs break-words sm:text-sm">
             <thead>
               <tr>
-                <th className="border bg-muted/60 px-3 py-1.5 text-start font-semibold">{t("Plan")}</th>
-                <th className="border bg-muted/60 px-3 py-1.5 text-end font-semibold">{t("Seats")}</th>
-                <th className="border bg-muted/60 px-3 py-1.5 text-end font-semibold">{t("Price")}</th>
+                <th className="border bg-muted/60 px-1.5 py-1.5 sm:px-3 text-start font-semibold">{t("Plan")}</th>
+                <th className="border bg-muted/60 px-1.5 py-1.5 sm:px-3 text-end font-semibold">{t("Seats")}</th>
+                <th className="border bg-muted/60 px-1.5 py-1.5 sm:px-3 text-end font-semibold">{t("Price")}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td className="border px-3 py-1.5">{t("Team")}</td>
-                <td className="tabular border px-3 py-1.5 text-end">10</td>
-                <td className="tabular border px-3 py-1.5 text-end">$40</td>
+                <td className="border px-1.5 py-1.5 sm:px-3">{t("Team")}</td>
+                <td className="tabular border px-1.5 py-1.5 sm:px-3 text-end">10</td>
+                <td className="tabular border px-1.5 py-1.5 sm:px-3 text-end">$40</td>
               </tr>
               <tr>
-                <td className="border px-3 py-1.5">{t("Org")}</td>
-                <td className="tabular border px-3 py-1.5 text-end">100</td>
-                <td className="tabular border px-3 py-1.5 text-end">$300</td>
+                <td className="border px-1.5 py-1.5 sm:px-3">{t("Org")}</td>
+                <td className="tabular border px-1.5 py-1.5 sm:px-3 text-end">100</td>
+                <td className="tabular border px-1.5 py-1.5 sm:px-3 text-end">$300</td>
               </tr>
             </tbody>
           </table>

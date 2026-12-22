@@ -43,7 +43,7 @@ const features = [
 
 const exports = [
   { icon: FileDown, title: "Markdown", text: "A .md file with your images embedded, readable anywhere." },
-  { icon: Code2, title: "Standalone HTML", text: "One styled file with no scripts and nothing loaded from the internet." },
+  { icon: Code2, title: "Standalone HTML", text: "A single file with the formatting included and no scripts." },
   { icon: Printer, title: "PDF", text: "A clean print layout with page numbers and none of the editor around it." },
   { icon: ClipboardPaste, title: "Rich text", text: "Copy and paste into an email or a document with the formatting intact." },
 ];
@@ -77,16 +77,15 @@ export default function HomePage() {
               <ShieldCheck className="size-3.5 text-brand-ink" /> Free · No sign-up · Stays on your device
             </div>
             <h1 className="text-5xl leading-[1.02] font-medium tracking-tight text-balance sm:text-6xl lg:text-7xl">
-              Write Markdown. <em className="highlighter">See it finished</em> as you type.
+              Write Markdown. <em className="highlighter">See the result</em> as you type.
             </h1>
             <p className="max-w-2xl text-lg text-pretty text-muted-foreground">
-              MarkdownPad is a Markdown editor with a live preview that runs entirely in your browser. Tables, task lists,
-              footnotes, code, maths and diagrams, then export to HTML or PDF. Nothing you write is uploaded.
+              MarkdownPad runs entirely in your browser. Preview tables, task lists, footnotes, code, maths and diagrams as you write, then export to HTML or PDF. Your writing stays on your device.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className={brandButton}>
                 <Link href="/editor/">
-                  Start writing <ArrowRight />
+                  Start writing <ArrowRight className="rtl:rotate-180" />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-11 bg-background px-5 text-base">
@@ -114,7 +113,7 @@ export default function HomePage() {
       <section id="features" className="scroll-mt-16">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <p className="font-mono text-sm text-brand-ink">## Features</p>
-          <h2 className="mt-2 max-w-2xl text-4xl font-medium tracking-tight sm:text-5xl">Everything a Markdown editor should do, and no account to do it</h2>
+          <h2 className="mt-2 max-w-2xl text-4xl font-medium tracking-tight sm:text-5xl">Everything you need to write in Markdown without an account</h2>
           <div className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
               <div key={f.title} className="flex gap-4">
@@ -138,8 +137,7 @@ export default function HomePage() {
             <p className="font-mono text-sm text-brand-ink">## Export</p>
             <h2 className="mt-2 text-4xl font-medium tracking-tight sm:text-5xl">Take your writing wherever it needs to go</h2>
             <p className="mt-4 text-muted-foreground">
-              Every export is produced on your device and stands on its own: images, maths and diagrams are embedded, so the
-              file looks the same on someone else&apos;s computer.
+              Exports run on your device. Save the Markdown file to keep editing, or share the formatted document as HTML or PDF.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -165,18 +163,18 @@ export default function HomePage() {
               Markdown from anywhere else is sanitised before it is shown, so a pasted <code className="rounded bg-muted px-1 font-mono text-[13px]">&lt;script&gt;</code> never runs.
             </p>
             <Link href="/privacy/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium underline decoration-brand decoration-2 underline-offset-4 hover:decoration-foreground">
-              Read the privacy policy <ArrowRight className="size-3.5" />
+              Read the privacy policy <ArrowRight className="size-3.5 rtl:rotate-180" />
             </Link>
           </div>
           <div className="rounded-xl border p-7">
             <Maximize2 className="size-6" />
-            <h2 className="mt-4 text-3xl font-medium tracking-tight">Just the page, when you want it</h2>
+            <h2 className="mt-4 text-3xl font-medium tracking-tight">Focus on your writing</h2>
             <p className="mt-3 text-muted-foreground">
               Distraction-free mode hides the toolbar, the sidebar and the preview and leaves a single column of text. Word
               count, character count and reading time stay quietly at the bottom.
             </p>
             <Link href="/editor/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium underline decoration-brand decoration-2 underline-offset-4 hover:decoration-foreground">
-              Open the editor <ArrowRight className="size-3.5" />
+              Open the editor <ArrowRight className="size-3.5 rtl:rotate-180" />
             </Link>
           </div>
         </div>
@@ -196,7 +194,7 @@ export default function HomePage() {
             ))}
           </dl>
           <Link href="/faq/" className="mt-8 inline-flex items-center gap-1 text-sm font-medium underline decoration-brand decoration-2 underline-offset-4 hover:decoration-foreground">
-            All questions and answers <ArrowRight className="size-3.5" />
+            All questions and answers <ArrowRight className="size-3.5 rtl:rotate-180" />
           </Link>
         </div>
       </section>
@@ -210,7 +208,7 @@ export default function HomePage() {
           </div>
           <Button asChild size="lg" className="h-11 bg-brand-foreground px-5 text-base text-brand hover:bg-brand-foreground/85">
             <Link href="/editor/">
-              Start writing <ArrowRight />
+              Start writing <ArrowRight className="rtl:rotate-180" />
             </Link>
           </Button>
         </div>

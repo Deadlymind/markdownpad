@@ -48,6 +48,16 @@ function loadMermaid(): Promise<Mermaid> {
   return mermaidLoading;
 }
 
+function formulaError(message: string): string {
+  const label = t("Could not typeset this formula");
+  if (locale() === "en") return message ? label + " — " + message : label;
+  const position = /at position (\d+)/i.exec(message)?.[1];
+  const command = /undefined control sequence:\s*(\\[a-zA-Z]+)/i.exec(message)?.[1];
+  if (command) return t("Unknown command {command}", { command });
+  if (position) return label + " — " + t("Check the syntax at position {position}.", { position: Number(position).toLocaleString(locale()) });
+  return label;
+}
+
 function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOptions["mathOutput"]): string {
   const key = `${locale()}|${output}|${display ? "d" : "i"}|${tex}`;
   let html = mathCache.get(key);
@@ -55,7 +65,7 @@ function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOp
     try {
       html = engine.renderToString(tex, { displayMode: display, output, throwOnError: false, strict: "ignore", trust: false, maxExpand: 1000 });
     } catch (error) {
-      const message = t("Could not typeset this formula") + (error instanceof Error ? ` — ${error.message}` : "");
+      const message = formulaError(error instanceof Error ? error.message : "");
       html = `<span class="md-math-error" title="${message.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">${tex.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`;
     }
     if (mathCache.size > 2000) mathCache.clear();
@@ -68,7 +78,7 @@ function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathO
   const tex = el.textContent ?? "";
   el.innerHTML = typeset(engine, tex, el.classList.contains("md-math-block"), output);
   const error = el.querySelector<HTMLElement>(".katex-error[title]");
-  if (error && locale() !== "en") error.title = `${t("Could not typeset this formula")} — ${error.title}`;
+  if (error && locale() !== "en") error.title = formulaError(error.title);
   el.dataset.rendered = "true";
 }
 
@@ -113,9 +123,13 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   const note = document.createElement("p");
   note.className = "md-diagram-error";
   const first = diagram.error.split("\n")[0];
-  const line = /^Parse error on line (\d+):?$/i.exec(first)?.[1];
-  const detail = line && locale() !== "en" ? t("Parse error on line {line}", { line: Number(line).toLocaleString(locale()) })
-    : first === "Could not draw this diagram" ? t("Could not draw this diagram") : first;
+  const line = /(?:parse|lexical|syntax) error on line (\d+)/i.exec(first)?.[1];
+  let detail = first;
+  if (locale() !== "en") {
+    if (line) detail = t("Parse error on line {line}", { line: Number(line).toLocaleString(locale()) });
+    else if (/no diagram type|unknown diagram/i.test(first)) detail = t("Check the diagram type on the first line.");
+    else detail = t("Could not draw this diagram");
+  }
   note.textContent = `${t("Diagram error:")} ${detail}`;
   const pre = document.createElement("pre");
   const inner = document.createElement("code");

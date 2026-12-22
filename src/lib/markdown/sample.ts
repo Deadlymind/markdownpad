@@ -21,7 +21,8 @@ export const sampleImageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="72
 <g transform="translate(596 70)"><rect width="84" height="84" rx="20" fill="#f2c200"/><path d="M30 24 24 60M52 24 46 60M20 35h40M17 50h40" stroke="#1c1b17" stroke-width="6.5" stroke-linecap="round"/></g>
 </svg>`;
 
-const codeSamples = `\`\`\`ts
+function codeSamples(hello: string, greeting: string): string {
+  return `\`\`\`ts
 type Doc = { id: string; title: string; content: string };
 
 export function wordCount(doc: Doc): number {
@@ -39,9 +40,11 @@ def fibonacci(n: int) -> list[int]:
 \`\`\`
 
 \`\`\`diff
-- const greeting = "Hello";
-+ const greeting = "Hello, world";
+- const greeting = ${JSON.stringify(hello)};
++ const greeting = ${JSON.stringify(greeting)};
 \`\`\``;
+}
+
 const equations = `$$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
 \\qquad
@@ -101,7 +104,7 @@ Use the table button in the toolbar to insert a new one. Colons in the divider r
 
 Fenced code blocks are highlighted when you name the language:
 
-${codeSamples}
+${codeSamples("Hello", "Hello, world")}
 
 ## Maths
 
@@ -173,8 +176,7 @@ Yes. Everything is sanitised before it is shown, so scripts and event handlers i
 | Leave the editor with the keyboard | \`Esc\`, then \`Tab\`    |
 `;
 
-// Reuse the exact programming and math examples. Only built-in prose and
-// diagram labels are localized, never text supplied by the editor.
+// Only built-in prose, example strings and diagram labels follow the UI language.
 function notebookSvg() {
   const labels = [
     "# " + t("Write here"),
@@ -257,7 +259,7 @@ ${t("Insert a table from the toolbar. Colons in the separator row align the colu
 
 ${t("Specify the language after the opening fence to highlight code.")}
 
-${codeSamples}
+${codeSamples(t("Hello"), t("Hello, world"))}
 
 ## ${t("Maths")}
 

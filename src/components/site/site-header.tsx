@@ -19,12 +19,12 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5">
           <LanguageMenu />
           <ThemeToggle />
           <Button asChild size="lg" className="hidden sm:inline-flex">
             <Link href="/editor/">
-              Open the editor <ArrowRight />
+              Open the editor <ArrowRight className="rtl:rotate-180" />
             </Link>
           </Button>
           <Sheet>
@@ -45,7 +45,7 @@ export function SiteHeader() {
                 ))}
                 <Button asChild className="mt-3">
                   <Link href="/editor/">
-                    Open the editor <ArrowRight />
+                    Open the editor <ArrowRight className="rtl:rotate-180" />
                   </Link>
                 </Button>
               </nav>

@@ -25,7 +25,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What is in the exported HTML file?",
-    a: "A single standalone file: the rendered document with its styles included, images embedded, maths as MathML and diagrams as inline SVG. It has no scripts and loads nothing from the internet, so you can email it, host it or open it offline.",
+    a: "The HTML file includes formatting, images added from your device, formulas in MathML and diagrams in SVG. It contains no scripts. Images added by URL still load from their original website.",
   },
   {
     q: "What does \"copy as rich text\" do?",

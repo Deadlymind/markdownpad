@@ -278,8 +278,10 @@ export function Sidebar(props: Props) {
 
       <TabsContent value="outline" className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {headings.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-            Headings appear here. Start a line with <code className="rounded bg-muted px-1 font-mono text-xs">#</code> to add one.
+          <p translate="no" className="px-2 py-6 text-center text-sm text-muted-foreground">
+            {t("Headings appear here. Start a line with")}{lang === "ja" || lang === "zh" ? "" : " "}
+            <code className="rounded bg-muted px-1 font-mono text-xs">#</code>
+            {lang === "ja" || lang === "zh" ? "" : " "}{t("to add one.")}
           </p>
         ) : (
           <ul aria-label="Document outline">
