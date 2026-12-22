@@ -73,6 +73,14 @@ test.describe("the line on the home page", () => {
     await page.mouse.click(place.x + 1, place.y + place.height / 2);
     await page.keyboard.type("right ");
     await expect(hero.locator(".live-page > p").first()).toContainText("they turn right into type");
+
+    // What was written comes back even after the first text has been put back.
+    await hero.getByRole("button", { name: "Put the first text back" }).click();
+    await expect(hero.locator(".live-page li")).toHaveCount(2);
+    await box.focus();
+    await page.keyboard.press("Control+z");
+    await expect(hero.locator(".live-page li")).toHaveCount(3);
+    await expect(hero.locator(".live-page > p").first()).toContainText("they turn right into type");
     expect(problems).toEqual([]);
   });
 

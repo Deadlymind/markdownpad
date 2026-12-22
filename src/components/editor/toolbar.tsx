@@ -93,14 +93,14 @@ export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className
 }
 
 /** Back and forward through what was written. */
-export function StepButtons({ className }: { className?: string }) {
+export function StepButtons() {
   const { writer } = desk;
   const canUndo = useCell(writer.canUndo);
   const canRedo = useCell(writer.canRedo);
   return (
     <>
-      <ToolButton name="Undo" icon={Undo2} keys="mod+z" className={className} blocked={canUndo ? undefined : t("There is nothing to undo.")} onPress={() => writer.undo()} />
-      <ToolButton name="Redo" icon={Redo2} keys="mod+shift+z" className={className} blocked={canRedo ? undefined : t("There is nothing to redo.")} onPress={() => writer.redo()} />
+      <ToolButton name="Undo" icon={Undo2} keys="mod+z" className="undo" blocked={canUndo ? undefined : t("There is nothing to undo.")} onPress={() => writer.undo()} />
+      <ToolButton name="Redo" icon={Redo2} keys="mod+shift+z" className="undo" blocked={canRedo ? undefined : t("There is nothing to redo.")} onPress={() => writer.redo()} />
     </>
   );
 }
@@ -236,9 +236,9 @@ export function Toolbar() {
         </div>
       )}
       <div className="tools tools-end">
-        <StepButtons className="w1" />
-        <ToolButton name="Focus on the paragraph" icon={Pilcrow} className="w3" pressed={focusParagraph} onPress={() => settingsStore.turn("focusParagraph")} />
-        <ToolButton name="Typewriter mode" icon={TextCursorInput} className="w3" pressed={typewriter} onPress={() => settingsStore.turn("typewriter")} />
+        <StepButtons />
+        <ToolButton name="Dim everything but the paragraph" icon={Pilcrow} className="w3" pressed={focusParagraph} onPress={() => settingsStore.turn("focusParagraph")} />
+        <ToolButton name="Keep the line I write in the middle" icon={TextCursorInput} className="w3" pressed={typewriter} onPress={() => settingsStore.turn("typewriter")} />
         <ToolButton name="Find and replace" icon={Search} keys="mod+f" onPress={() => desk.finder.open()} />
       </div>
     </div>

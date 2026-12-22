@@ -306,6 +306,11 @@ html:not(.dark) .when-dark {
   flex: none;
   color: var(--soft);
 }
+/* The kit draws its icon smaller than the ones above it. */
+.menu-item[data-kit] > svg {
+  width: 19px;
+  height: 19px;
+}
 .menu-item[data-tone="bad"],
 .menu-item[data-tone="bad"] > svg {
   color: var(--red);
@@ -390,7 +395,8 @@ html:not(.dark) .when-dark {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px 14px 6px 24px;
+  padding-block: 18px 6px;
+  padding-inline: 24px 14px;
 }
 .dialog-head h2 {
   flex: 1;
@@ -657,6 +663,10 @@ html[dir="rtl"] .folio {
   }
   .folio-head > :last-child {
     padding-block: 26px 40px;
+  }
+  /* Nothing is typed beside the date. */
+  .folio-note > :first-child {
+    display: none;
   }
 }
 

@@ -1,7 +1,7 @@
 // What the editor can do beyond typing: blocks, tables, versions, slides, folders, pictures.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { after, barriers, crowded, drawer, openEditor, printed, select, take, typed } from "./desk";
+import { after, barriers, crowded, drawer, edges, openEditor, printed, select, take, typed } from "./desk";
 import { png } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -41,6 +41,10 @@ test("offers blocks after a slash, and steers a table with Tab", async ({ page }
   await expect(table.locator("tr").first().locator("th")).toHaveCount(4);
   await tools.getByRole("button", { name: "Align right" }).click();
   await expect(tools.getByRole("button", { name: "Align right" })).toHaveAttribute("aria-pressed", "true");
+  // The row that Tab has added is a row on the page too, although it is still empty.
+  const heights = await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+  expect(heights).toHaveLength(2);
+  expect(Math.abs(heights[0] - heights[1])).toBeLessThan(3);
   await shoot(page, "markdownpad-table");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
@@ -81,6 +85,10 @@ test("finds and replaces, in one step to undo", async ({ page }) => {
   await expect(page.locator(".find-count")).toHaveText("Invalid pattern");
   await expect(page.getByText("Check that all brackets and parentheses are paired.")).toBeVisible();
   await field.press("Escape");
+  await page.keyboard.press("Control+z");
+  await expect(text).toHaveValue("The dash, the DASH, and the dashboard.\n\nA dash of salt.\n");
+  await page.keyboard.press("Control+y");
+  await expect(text).toHaveValue("The comma, the DASH, and the dashboard.\n\nA comma of salt.\n");
   await page.keyboard.press("Control+z");
   await expect(text).toHaveValue(/^The dash/);
   expect(problems).toEqual([]);
@@ -252,8 +260,8 @@ test("takes pictures, files and text from other programs", async ({ page }) => {
 test("dims the rest, keeps the line in the middle, and changes the page", async ({ page }) => {
   const problems = watch(page);
   const text = await openEditor(page);
-  await page.getByRole("button", { name: "Focus on the paragraph" }).click();
-  await page.getByRole("button", { name: "Typewriter mode" }).click();
+  await page.getByRole("button", { name: "Dim everything but the paragraph" }).click();
+  await page.getByRole("button", { name: "Keep the line I write in the middle" }).click();
   await select(text, "The semicolon sent its apologies");
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(400);
@@ -268,6 +276,7 @@ test("dims the rest, keeps the line in the middle, and changes the page", async 
 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.waitForTimeout(150);
+  expect(await edges(page)).toHaveLength(1);
   await shoot(page, "markdownpad-settings");
   await page.getByRole("switch", { name: "Dim everything but the paragraph" }).click();
   await page.waitForTimeout(250);
@@ -318,6 +327,7 @@ test("lists its keys without moving anything", async ({ page }) => {
   const palette = rows.filter({ hasText: "Search or run a command" });
   await expect(palette).toHaveCount(1);
   await expect(palette.locator("kbd")).toHaveText([/Ctrl/, /Shift/, "P"]);
+  await page.waitForTimeout(300);
   await shoot(page, "markdownpad-keys");
   expect(problems).toEqual([]);
 });
@@ -328,6 +338,7 @@ test("has everything in the dark, in German and from right to left", async ({ pa
   await page.emulateMedia({ colorScheme: "dark" });
   await openEditor(page);
   await drawer(page, "Outline");
+  await expect(page.locator(".toolbar").getByRole("button", { name: "Undo" })).toBeVisible();
   await shoot(page, "markdownpad-dark-outline");
   expect(await barriers(page)).toEqual([]);
   await page.keyboard.press("Alt+5");
@@ -348,7 +359,10 @@ test("has everything in the dark, in German and from right to left", async ({ pa
   await page.locator("textarea[data-document]").fill("# شريحة أولى\n\nنص من اليمين إلى اليسار.\n\n---\n\n## الثانية\n\n- بند\n- بند آخر\n");
   await page.keyboard.press("Alt+5");
   await expect(page.locator(".deck-list .md-body").nth(1)).toHaveCSS("direction", "rtl");
+  await expect(page.locator(".outline button")).toHaveCount(2);
   await page.waitForTimeout(400);
+  // The lists begin at the outer side, as far from the edge as in English.
+  expect(await page.locator("#drawer").evaluate((list) => list.getBoundingClientRect().right - (list.querySelector("[role=tab]")?.getBoundingClientRect().right ?? 0))).toBeCloseTo(18, 0);
   await shoot(page, "markdownpad-ar-slides");
   // Full screen, a tap turns the page on. Only near the side where reading starts does it turn back.
   await page.locator(".deck-side .running-head .btn").click();

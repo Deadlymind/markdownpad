@@ -67,6 +67,10 @@ export const crowded = (page: Page): Promise<string[]> =>
     ]);
   });
 
+/** Where the switches and fields of the open settings end. When they stand in line there is one place only. */
+export const edges = (page: Page): Promise<number[]> =>
+  page.locator(".menu.settings:popover-open .setting input:is([type=number], [role=switch])").evaluateAll((inputs) => [...new Set(inputs.map((input) => Math.round(input.getBoundingClientRect().right)))]);
+
 /** What a screen reader or a weak eye would stumble over in the state the page is in. */
 export async function barriers(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

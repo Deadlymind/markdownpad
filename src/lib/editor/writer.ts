@@ -144,11 +144,10 @@ export class Writer {
   take(text: string): void {
     if (!this.parts || this.parts.area.value === text) return;
     const { area } = this.parts;
-    const start = Math.min(area.selectionStart, text.length);
-    const end = Math.min(area.selectionEnd, text.length);
+    const { selectionStart, selectionEnd } = area;
     area.value = text;
-    area.setSelectionRange(start, end);
-    this.box?.steps.take(text, { start, end }, performance.now());
+    area.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
+    this.box?.take();
     this.paint();
     this.look();
   }

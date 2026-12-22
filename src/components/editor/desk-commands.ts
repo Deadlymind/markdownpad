@@ -14,8 +14,8 @@ import { altWorks, views } from "./views";
 
 const ways: readonly { way: Way; name: string; keys?: string; also: string }[] = [
   { way: "markdown", name: "Download Markdown", also: "save md file" },
-  { way: "html", name: "Download the web page", also: "html standalone" },
-  { way: "slides", name: "Download the slides", also: "presentation deck html" },
+  { way: "html", name: "Download HTML", also: "web page standalone" },
+  { way: "slides", name: "Download slides", also: "presentation deck html" },
   { way: "print", name: "PDF or print…", keys: "mod+p", also: "paper" },
   { way: "rich", name: "Copy as rich text", also: "word email google docs clipboard" },
   { way: "source", name: "Copy HTML source", also: "code clipboard" },
@@ -51,8 +51,8 @@ export function useDeskCommands(): void {
     { id: "redo", title: t("Redo"), group: text, keys: ["mod+shift+z", "mod+y"], whileWriting: false, run: () => withTyped(() => desk.writer.redo()) },
 
     ...views.map(({ mode, name, keys }) => ({ id: `view-${mode}`, title: t(name), group: view, keys: alt ? keys : undefined, whileWriting: true, run: () => setView(mode) })),
-    { id: "quiet", title: quiet ? t("Show the controls again") : t("Distraction-free"), group: view, keys: alt ? "alt+4" : undefined, whileWriting: true, also: "zen focus full", run: () => settingsStore.turn("quiet") },
-    { id: "quiet-off", title: t("Show the controls again"), keys: "esc", whileWriting: true, onlyKeys: true, when: quiet, run: () => settingsStore.turn("quiet", false) },
+    { id: "quiet", title: quiet ? t("Show the controls") : t("Distraction-free"), group: view, keys: alt ? "alt+4" : undefined, whileWriting: true, also: "zen focus full", run: () => settingsStore.turn("quiet") },
+    { id: "quiet-off", title: t("Show the controls"), keys: "esc", whileWriting: true, onlyKeys: true, when: quiet, run: () => settingsStore.turn("quiet", false) },
     { id: "focus-mode", title: focusParagraph ? t("Light the whole text again") : t("Dim everything but the paragraph"), group: view, also: "focus mode", run: () => settingsStore.turn("focusParagraph") },
     { id: "typewriter", title: typewriter ? t("Let the caret move again") : t("Keep the line I write in the middle"), group: view, also: "typewriter mode scroll", run: () => settingsStore.turn("typewriter") },
     { id: "sync", title: t("Synchronised scrolling"), group: view, run: () => settingsStore.turn("syncScroll") },

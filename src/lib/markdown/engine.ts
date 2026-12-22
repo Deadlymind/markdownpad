@@ -11,8 +11,6 @@ export type RenderOptions = {
   mermaid: boolean;
   /** Leave the front matter out, as exports do. */
   bodyOnly?: boolean;
-  /** Not read by the renderer. Callers that memoise results change it when the highlighter has loaded. */
-  revision?: number;
 };
 
 export type RenderResult = {

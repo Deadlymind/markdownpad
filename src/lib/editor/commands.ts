@@ -460,28 +460,3 @@ export function offsetOfLine(value: string, line: number): number {
   }
   return offset;
 }
-
-/** Longer texts are put in at once. The other way, browsers set them line by line, and that can take seconds. */
-const MUCH = 2000;
-
-/**
- * Applies an edit to a textarea. Where the focus is, `execCommand` does it the way a key would: a
- * word that a phone is still putting together is finished first, and the marks of the spelling
- * check stay. Everywhere else the text is set directly.
- */
-export function applyEdit(textarea: HTMLTextAreaElement, { from, to, insert, selStart, selEnd }: Edit): void {
-  textarea.setSelectionRange(from, to);
-  let done = from === to && insert === "";
-  if (!done && insert.length < MUCH && document.activeElement === textarea) {
-    try {
-      done = insert === "" ? document.execCommand("delete") : document.execCommand("insertText", false, insert);
-    } catch {
-      done = false;
-    }
-  }
-  if (!done) {
-    textarea.setRangeText(insert, from, to, "end");
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  textarea.setSelectionRange(selStart, selEnd);
-}

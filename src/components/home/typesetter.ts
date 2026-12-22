@@ -162,13 +162,13 @@ export class Typesetter {
     for (const off of this.leave.splice(0)) off();
   }
 
-  /** Puts another text in, as if it had always been there. */
+  /** Puts another text in. Whoever had written something can still go back to it. */
   replace(source: string): void {
     if (source === this.source) return;
     this.source = source;
     this.parts.box.value = source;
     this.parts.box.setSelectionRange(source.length, source.length);
-    this.text.forget();
+    this.text.take();
     if (this.near) void this.draw(false);
     else this.waiting = true;
   }

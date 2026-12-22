@@ -19,7 +19,7 @@ export function Drafts() {
   }, [language]);
   return (
     <section className="drafts" aria-labelledby="drafts-title">
-      <ol>
+      <ol translate="no">
         {drafts.map(({ text, parts }, index) => (
           <li key={text} style={{ "--letters": text.length, "--draft": index } as CSSProperties}>
             {parts.map((part, at) => (part.kind === "out" ? <del key={at}>{part.text}</del> : <span key={at}>{part.text}</span>))}

@@ -48,7 +48,9 @@ export function Compare({ version, text }: { version: Version; text: string }) {
               t("The text is the same as now.")
             ) : (
               <span translate="no">
-                {t("Since then:")} <ins>{formatCount(come, "{count} word added", "{count} words added")}</ins>, <del>{formatCount(gone, "{count} word removed", "{count} words removed")}</del>
+                {t("Since then:")} {come > 0 ? <ins>{formatCount(come, "{count} word added", "{count} words added")}</ins> : null}
+                {come > 0 && gone > 0 ? ", " : null}
+                {gone > 0 ? <del>{formatCount(gone, "{count} word removed", "{count} words removed")}</del> : null}
               </span>
             )}
           </p>

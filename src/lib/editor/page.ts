@@ -69,7 +69,7 @@ export class PageView {
       resized.disconnect();
       frame.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(asked);
-      clearTimeout(this.timer);
+      // A page that was asked for is still made: the outline lives on its headings.
       this.body = this.frame = null;
     };
   }
@@ -86,7 +86,6 @@ export class PageView {
   show(wish: Wish): void {
     const before = this.wish;
     this.wish = wish;
-    clearTimeout(this.timer);
     if (!before || before.doc !== wish.doc || before.text === wish.text) {
       this.set();
       return;
@@ -94,11 +93,13 @@ export class PageView {
     const now = performance.now();
     this.since ??= now;
     const pause = Math.min(LONGEST, Math.max(SHORTEST, this.took * 4));
+    clearTimeout(this.timer);
     this.timer = setTimeout(() => this.set(), Math.max(0, Math.min(pause, this.since + PATIENCE - now)));
   }
 
   private set(): void {
     const { wish, body } = this;
+    clearTimeout(this.timer);
     this.since = null;
     if (!wish) return;
     const start = performance.now();

@@ -72,7 +72,7 @@ export function PageSide({ doc }: { doc: Doc }) {
           {chapter === null ? null : <span key={chapter}>{chapter || doc.title}</span>}
         </p>
         <p className="running-time" translate="no">
-          {formatReadingTime(readingMinutes)}
+          {readingMinutes > 0 ? formatReadingTime(readingMinutes) : null}
         </p>
         <LookMenu />
       </div>

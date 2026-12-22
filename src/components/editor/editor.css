@@ -221,6 +221,7 @@ html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
   cursor: default;
 }
 .setting-size > span {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -270,17 +271,20 @@ html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
 html[dir="rtl"] .setting input[role="switch"]:checked::before {
   translate: -18px 0;
 }
+/* The two buttons end where the switches above them end. */
 .setting .ld-lang {
   min-width: 44px;
   height: 44px;
+  margin-inline-end: -4px;
+  padding-inline: 4px;
   border-radius: 2px;
   font: 600 14px/1 var(--sans);
 }
 .setting .ld-lang span {
   display: inline;
 }
-.setting > :is(.icon, .ld-lang) {
-  margin-inline-end: -8px;
+.setting > .icon {
+  margin-inline-end: -12px;
 }
 @media (pointer: coarse) {
   .setting {
@@ -341,7 +345,7 @@ html[dir="rtl"] .setting input[role="switch"]:checked::before {
   flex: none;
   display: flex;
   align-items: center;
-  padding: 0 8px 0 18px;
+  padding-inline: 18px 8px;
 }
 .tabs {
   flex: 1;
@@ -441,7 +445,7 @@ html[dir="rtl"] .setting input[role="switch"]:checked::before {
   display: grid;
   gap: 3px;
   min-width: 0;
-  padding: 9px 4px 10px 18px;
+  padding-block: 9px 10px;
   padding-inline: 18px 4px;
   text-align: start;
 }
@@ -545,7 +549,7 @@ html[dir="rtl"] .setting input[role="switch"]:checked::before {
   grid-template-columns: 6.4ch minmax(0, 1fr);
   gap: 0.7ch;
   width: 100%;
-  padding: 7px 14px 7px 0;
+  padding-block: 7px;
   padding-inline: 0 14px;
   font: 400 16px/1.35 var(--typed);
   letter-spacing: -0.02em;
@@ -798,6 +802,12 @@ html[dir="rtl"] .sides {
     display: none;
   }
 }
+/* Undo stays longer than the rest. */
+@container typed (max-width: 510px) {
+  .toolbar .undo {
+    display: none;
+  }
+}
 @container typed (max-width: 420px) {
   .toolbar .w2 {
     display: none;
@@ -821,6 +831,11 @@ html[dir="rtl"] .sides {
   @container typed (max-width: 720px) {
     .toolbar .w1,
     .find .w1 {
+      display: none;
+    }
+  }
+  @container typed (max-width: 610px) {
+    .toolbar .undo {
       display: none;
     }
   }
@@ -1034,7 +1049,7 @@ html[dir="rtl"] .sides {
   flex: none;
   display: grid;
   gap: 6px;
-  padding: 6px 18px 8px 14px;
+  padding-block: 6px 8px;
   padding-inline: 14px 18px;
   border-bottom: 1px solid var(--hair);
   color: var(--soft);

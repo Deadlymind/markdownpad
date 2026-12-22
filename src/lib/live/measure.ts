@@ -43,7 +43,6 @@ export function forgetFonts(): void {
 export type Typewriter = Face & {
   /** From the top of a line box as high as the type to its baseline, for a size of 1. */
   drop: number;
-  tracking: number;
 };
 
 /** The typed side's typeface. `tracking` is the letter spacing in ems. */
@@ -52,7 +51,6 @@ export function typewriter(family: string, tracking: number): Typewriter {
   const widths = new Map<string, number>();
   return {
     drop: (1 - up - down) / 2 + up,
-    tracking,
     width(text, size, code = false) {
       let width = widths.get(text);
       if (width === undefined) {

@@ -37,7 +37,7 @@ export function Status() {
         <span>{formatCount(stats.words, "{count} word", "{count} words")}</span>
         <span className="status-more">{formatCount(stats.characters, "{count} character", "{count} characters")}</span>
         <span className="status-more">{formatCount(stats.lines, "{count} line", "{count} lines")}</span>
-        <span className="status-time">{formatReadingTime(stats.readingMinutes)}</span>
+        {stats.readingMinutes > 0 ? <span className="status-time">{formatReadingTime(stats.readingMinutes)}</span> : null}
       </p>
       <Menu label={t("Help")} tip={t("Help")} above align="end" className="status-help" face={<CircleHelp size={18} aria-hidden="true" />}>
         <HelpItems />

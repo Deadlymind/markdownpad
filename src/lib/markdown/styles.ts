@@ -100,6 +100,7 @@ export const documentCss = `
 .md-body th, .md-body td { padding: 6px 13px; border: 1px solid var(--md-border); text-align: start; }
 .md-body th { font-weight: 600; background: var(--md-subtle); }
 .md-body tr:nth-child(2n) td { background: color-mix(in srgb, var(--md-subtle) 55%, transparent); }
+.md-body :is(th, td):empty::before { content: "\\a0"; }
 .md-body pre, .md-body code, .md-body kbd, .md-body .md-math { direction: ltr; unicode-bidi: isolate; }
 .md-body pre { text-align: left; }
 .md-body code, .md-body kbd, .md-body samp, .md-body pre { font-family: var(--md-mono); }

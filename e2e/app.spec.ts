@@ -1,7 +1,7 @@
 // The main journeys through the editor, in a real browser.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { after, barriers, drawer, line, openEditor, printed, select, take, typed } from "./desk";
+import { after, barriers, drawer, edges, line, openEditor, printed, select, take, typed } from "./desk";
 import { settle, shoot, sizes, watch } from "./site";
 
 const TITLE = "Minutes of the punctuation committee";
@@ -329,6 +329,7 @@ test.describe("on a phone", () => {
 
     await page.getByRole("button", { name: "More", exact: true }).tap();
     await page.waitForTimeout(200);
+    expect(await edges(page)).toHaveLength(1);
     await shoot(page, "markdownpad-phone-more");
     expect(await barriers(page)).toEqual([]);
     await page.keyboard.press("Escape");
