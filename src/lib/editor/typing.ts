@@ -107,7 +107,10 @@ export function listen(area: HTMLTextAreaElement, { writer, suggestions, convert
     if (suggestions.key("Enter") || writer.run(enter)) event.preventDefault();
   };
 
-  const put = (text: string) => writer.run(({ start, end }) => ({ from: start, to: end, insert: text, selStart: start + text.length, selEnd: start + text.length }));
+  const put = (text: string) => {
+    // It took a moment, and by now another document may be open.
+    if (area.isConnected) writer.run(({ start, end }) => ({ from: start, to: end, insert: text, selStart: start + text.length, selEnd: start + text.length }));
+  };
   const paste = (event: ClipboardEvent) => {
     const data = event.clipboardData;
     if (!data) return;

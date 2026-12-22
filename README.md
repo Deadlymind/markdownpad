@@ -24,6 +24,7 @@ It is free, needs no account and has no server. Documents are written, kept and 
 **Keep**
 
 - Any number of documents, saved as you type, with folders, search through all of them and an outline.
+- Open Markdown, plain text and HTML files, several at once, or drop them on the window.
 - Earlier versions of each document, kept without being asked for. Compare one with the text of today word by word, give it a name, or restore it.
 - Templates for minutes, a readme, a letter, a recipe and slides.
 

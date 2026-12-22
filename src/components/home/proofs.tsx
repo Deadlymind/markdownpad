@@ -4,6 +4,7 @@ import { Clipboard, Download, FileText, Presentation, Printer } from "lucide-rea
 import { type ReactNode, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
+import { copyRich } from "@/lib/clipboard";
 import { directionOf } from "@/lib/direction";
 import { deriveTitle } from "@/lib/title";
 import { useLocale } from "@/use-locale";
@@ -37,16 +38,20 @@ export function Proofs({ source, html }: { source: string; html: string }) {
     const title = deriveTitle(source);
     const options = { theme: "serif", math: true, mermaid: true, images: null } as const;
     try {
-      const tools = await import("@/lib/markdown/export");
+      if (way === "markdown") {
+        save(new Blob([source], { type: "text/markdown" }), fileName(title, "md"), { next: [] });
+        return;
+      }
+      const loading = import("@/lib/markdown/export");
+      if (way === "rich") {
+        await copyRich(loading.then(({ richText }) => richText(source, options)));
+        toast.success("Copied as rich text", { id: "copied", description: t("Paste it into an email or a document.") });
+        return;
+      }
+      const tools = await loading;
       if (way === "print") await tools.printHtml(await tools.standaloneHtml(title, source, options), title);
       else if (way === "slides") save(new Blob([await tools.slidesHtml(title, source, options)], { type: "text/html" }), fileName(title, "slides.html"), { next: [] });
-      else if (way === "html") save(new Blob([await tools.standaloneHtml(title, source, options)], { type: "text/html" }), fileName(title, "html"), { next: [] });
-      else if (way === "markdown") save(new Blob([source], { type: "text/markdown" }), fileName(title, "md"), { next: [] });
-      else {
-        const { html: rich, text } = await tools.richText(source, options);
-        await tools.copyRich(rich, text);
-        toast.success("Copied as rich text", { id: "copied", description: t("Paste it into an email or a document.") });
-      }
+      else save(new Blob([await tools.standaloneHtml(title, source, options)], { type: "text/html" }), fileName(title, "html"), { next: [] });
     } catch {
       toast.error(t("That did not work"), { description: t("Check your connection and try again. Your text is still here.") });
     } finally {

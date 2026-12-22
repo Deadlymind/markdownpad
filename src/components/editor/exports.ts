@@ -1,6 +1,7 @@
 import { fileName, save, toast } from "@/kit";
 import { Cell } from "@/lib/cell";
-import { copyRich, exportMarkdown, renderDocumentHtml, richText, slidesHtml, standaloneHtml, printHtml } from "@/lib/markdown/export";
+import { copyRich, copyText } from "@/lib/clipboard";
+import { exportMarkdown, renderDocumentHtml, richText, slidesHtml, standaloneHtml, printHtml } from "@/lib/markdown/export";
 import { settingsStore } from "@/lib/settings";
 import type { Doc } from "@/lib/storage/doc-store";
 import { desk } from "./desk";
@@ -28,12 +29,11 @@ const ways: Record<Way, (doc: Doc) => Promise<void>> = {
     await printHtml(html, title);
   },
   rich: async ({ content }) => {
-    const { html, text } = await richText(content, options());
-    await copyRich(html, text);
+    await copyRich(richText(content, options()));
     toast.success("Copied as rich text", { id: "copied", description: "Paste it into an email or a document." });
   },
   source: async ({ content }) => {
-    await navigator.clipboard.writeText(await renderDocumentHtml(content, options()));
+    await copyText(renderDocumentHtml(content, options()));
     toast.success("HTML copied", { id: "copied" });
   },
   plain: async ({ content }) => {

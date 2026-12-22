@@ -1,5 +1,5 @@
 // The home page: one document on both sides of a line, which moves and can be written on.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -157,4 +157,53 @@ test.describe("the line on the home page", () => {
     }
     expect(problems).toEqual([]);
   });
+});
+
+test("the home page hands over what was written in each of its forms", async ({ page }) => {
+  // The dialog of the browser cannot be pressed by a test, so its place is taken.
+  await page.addInitScript(() => {
+    window.print = () => {
+      (window.top as Window & { sheet?: string }).sheet = document.title;
+      window.dispatchEvent(new Event("afterprint"));
+    };
+  });
+  const problems = watch(page);
+  await page.setViewportSize(sizes.desktop);
+  await page.goto("/");
+  await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "45");
+  await settle(page, 1200);
+  const text = "# Lost: one umbrella\n\nBlack, **loyal**, afraid of wind.\n\n---\n\n| Seen | Where |\n| --- | --- |\n| Monday | on the tram |\n";
+  await page.locator(".hero").getByRole("textbox", { name: "Markdown source" }).fill(text);
+  const proofs = page.locator(".proofs");
+  await expect(proofs.locator(".proof-paper .md-h1")).toHaveText("Lost: one umbrella");
+  await expect(proofs.locator(".proof-slides .proof-frame")).toHaveCount(2);
+  await proofs.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-home-proofs");
+
+  const get = async (name: string) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), proofs.getByRole("button", { name }).click()]);
+    return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
+  };
+  const web = await get("Download HTML");
+  expect(web.name).toBe("Lost one umbrella.html");
+  expect(web.text).toMatch(/<h1[^>]*>Lost: one umbrella<\/h1>/);
+  expect(web.text).toMatch(/<td[^>]*>on the tram<\/td>/);
+  const slides = await get("Download slides");
+  expect(slides.name).toBe("Lost one umbrella.slides.html");
+  expect(slides.text.match(/<section class="md-stage"/g)).toHaveLength(2);
+  expect(await get("Download Markdown")).toEqual({ name: "Lost one umbrella.md", text });
+
+  await proofs.getByRole("button", { name: "Copy as rich text" }).click();
+  await expect(page.getByText("Copied as rich text")).toBeVisible();
+  const [rich, plain] = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return Promise.all(["text/html", "text/plain"].map(async (type) => (await item.getType(type)).text()));
+  });
+  expect(rich).toMatch(/<table[^>]*style="[^"]*border-collapse/);
+  expect(plain).toMatch(/^Lost: one umbrella/);
+
+  await proofs.getByRole("button", { name: "Print or save as PDF" }).click();
+  await expect.poll(() => page.evaluate(() => (window as Window & { sheet?: string }).sheet)).toBe("Lost: one umbrella");
+  expect(problems).toEqual([]);
 });

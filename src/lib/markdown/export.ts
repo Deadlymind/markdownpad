@@ -204,37 +204,6 @@ export function printHtml(html: string, title: string): Promise<void> {
   });
 }
 
-/** Puts formatted content on the clipboard, with a plain-text alternative. */
-export async function copyRich(html: string, plain: string): Promise<void> {
-  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-    try {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([html], { type: "text/html" }),
-          "text/plain": new Blob([plain], { type: "text/plain" }),
-        }),
-      ]);
-      return;
-    } catch {
-      // Fall through to copying a selection.
-    }
-  }
-  const holder = document.createElement("div");
-  holder.contentEditable = "true";
-  holder.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;background:#fff;color:#000";
-  holder.innerHTML = html;
-  document.body.append(holder);
-  const selection = window.getSelection();
-  const range = document.createRange();
-  range.selectNodeContents(holder);
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-  const ok = document.execCommand("copy");
-  selection?.removeAllRanges();
-  holder.remove();
-  if (!ok) throw new Error("The browser blocked access to the clipboard");
-}
-
 const HIGHLIGHT_COLOURS: [string[], string][] = [
   [["hljs-comment", "hljs-quote", "hljs-meta"], "#59636e"],
   [["hljs-keyword", "hljs-selector-tag", "hljs-literal", "hljs-doctag", "hljs-type"], "#cf222e"],

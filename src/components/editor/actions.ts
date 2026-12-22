@@ -12,6 +12,7 @@ import { settingsStore } from "@/lib/settings";
 import type { Doc } from "@/lib/storage/doc-store";
 import type { Version } from "@/lib/storage/history";
 import { MAX_IMAGE_BYTES } from "@/lib/storage/images";
+import { textOf } from "@/lib/text-file";
 import { closeDrawer, desk, setView, typedShows, withTyped } from "./desk";
 
 /** What can be done with documents, files and versions. The menus, the drawer and the keyboard all call these. */
@@ -217,7 +218,11 @@ async function openTexts(files: readonly File[]): Promise<void> {
       continue;
     }
     try {
-      const raw = (await file.text()).replace(/\r\n?/g, "\n").replace(/^\uFEFF/, "");
+      const raw = textOf(new Uint8Array(await file.arrayBuffer()));
+      if (raw === null) {
+        toast.error(t("{name} is not a text file", { name: file.name }), { description: "Markdown, plain text and web pages can be opened, and pictures go into the text." });
+        continue;
+      }
       const content = await importMarkdown(isPage(file) ? `${await htmlToMarkdown(raw)}\n` : raw, store.images);
       newDocument({ title: file.name.replace(ENDING, "") || t("Untitled"), content });
       opened++;

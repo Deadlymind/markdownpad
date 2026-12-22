@@ -152,6 +152,13 @@ test.describe("on a computer", () => {
         (window.top as Window & { sheet?: string }).sheet = document.title;
         window.dispatchEvent(new Event("afterprint"));
       };
+      // Safari takes a copy only while the click is being answered, however long it is in the making.
+      const write = Clipboard.prototype.write;
+      Clipboard.prototype.write = function (items) {
+        const top = window as Window & { asked?: string[] };
+        top.asked = [...(top.asked ?? []), window.event?.type ?? "too late"];
+        return write.call(this, items);
+      };
     });
     const problems = watch(page);
     await openEditor(page);
@@ -171,6 +178,7 @@ test.describe("on a computer", () => {
       return (await item.getType("text/html")).text();
     });
     expect(rich).toMatch(/<table[^>]*style="[^"]*border-collapse/);
+    expect(await page.evaluate(() => (window as Window & { asked?: string[] }).asked)).toEqual(["click", "click"]);
     expect(problems).toEqual([]);
   });
 
