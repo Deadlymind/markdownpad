@@ -152,12 +152,13 @@ export async function carriedFormulas(html: string): Promise<string> {
 /**
  * Without a connection, texts and exports still need their typefaces. The worker that keeps this app
  * sees only what is asked for after it has started. So the files in use are asked for once more, and
- * those of the formulas with them.
+ * with them all that hold Latin letters, those of the formulas included.
  */
 export async function keepTypefaces(): Promise<void> {
   const used = performance.getEntriesByType("resource").flatMap(({ name }) => (/\.woff2$/.test(name) ? [name] : []));
-  const formulas = faces().flatMap(({ family, address }) => (family.startsWith("KaTeX_") ? [address] : []));
-  await Promise.all([...new Set([...used, ...formulas])].map((address) => fetch(address, { priority: "low" }).catch(() => undefined)));
+  const latin = new Set([0x61]);
+  const ours = faces().flatMap(({ range, address }) => (covers(range, latin) ? [address] : []));
+  await Promise.all([...new Set([...used, ...ours])].map((address) => fetch(address, { priority: "low" }).catch(() => undefined)));
 }
 
 /** Diagrams are drawn with the names this site gives its typefaces. An exported file knows the real ones. */

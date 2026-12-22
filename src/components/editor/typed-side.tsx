@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { t } from "@/i18n";
+import { edited } from "@/kit";
 import { listen } from "@/lib/editor/typing";
 import { settingsStore } from "@/lib/settings";
 import type { Doc } from "@/lib/storage/doc-store";
@@ -45,6 +46,8 @@ function Text({ doc }: { doc: Doc }) {
     const { store, writer, suggestions, finder } = desk;
     writer.onText((text) => {
       store.setContent(id, text);
+      // A message that offers to undo something else is out of date now.
+      edited();
       suggestions.look();
       finder.refresh();
     });

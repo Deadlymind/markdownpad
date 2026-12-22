@@ -27,7 +27,11 @@ export function ClearWork() {
   const [count, setCount] = useState(0);
 
   const ask = async () => {
-    const documents = await getDocStore().count().catch(() => 0);
+    const documents = await getDocStore().count().catch(() => null);
+    if (documents === null) {
+      setState("failed");
+      return;
+    }
     setCount(documents);
     setState(documents === 0 ? "none" : "waiting");
     if (documents > 0) dialog.current?.showModal();

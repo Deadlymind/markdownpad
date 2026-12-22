@@ -12,7 +12,7 @@ import { ago } from "@/lib/when";
 import { useLocale } from "@/use-locale";
 import { Menu, MenuItem, MenuLine, MenuTitle } from "../ui/menu";
 import { emptyFolder, foldersOf, moveDocument, newDocument, openDocument, removeDocument, renameDocument, renameFolder } from "./actions";
-import { closeDrawer, desk, useCell, useDocs, withTyped } from "./desk";
+import { desk, useCell, useDocs, withTyped } from "./desk";
 import { leave } from "./exports";
 import { useNow } from "./use-now";
 
@@ -124,10 +124,7 @@ function List({ docs, activeId }: { docs: readonly Doc[]; activeId: string | nul
             </MenuItem>
             <MenuItem
               icon={<Download size={18} aria-hidden="true" />}
-              onPick={() => {
-                closeDrawer();
-                void leave("markdown", doc);
-              }}
+              onPick={() => void leave("markdown", doc)}
             >
               {t("Download Markdown")}
             </MenuItem>

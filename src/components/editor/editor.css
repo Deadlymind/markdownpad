@@ -1646,17 +1646,13 @@ html[dir="rtl"] .sides {
   }
 }
 
-/* The desk never scrolls as a whole, so an open sheet need not keep the place of a scroll bar. */
-html:has(.desk) {
-  scrollbar-gutter: auto !important;
-}
 /* Messages stay clear of the row at the bottom. */
-body:has(.desk) .k-toasts {
-  bottom: 48px;
+html:has(.desk) {
+  --k-toast-bottom: 48px;
 }
 @media (max-width: 760px) {
-  body:has(.desk) .k-toasts {
-    bottom: calc(72px + env(safe-area-inset-bottom));
+  html:has(.desk) {
+    --k-toast-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }
 

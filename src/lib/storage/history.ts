@@ -84,7 +84,7 @@ export class HistoryStore {
       if (doc.content.trim() === "" || versions[0]?.content === doc.content) return false;
       const version: Version = { id: newId(), doc: doc.id, at, title: doc.title, content: doc.content, reason };
       await this.db.put("versions", version);
-      for (const old of outdated([version, ...versions], Date.now())) await this.db.delete("versions", old.id);
+      await this.db.delete("versions", ...outdated([version, ...versions], Date.now()).map(({ id }) => id));
       await this.refresh(doc.id);
       return true;
     });
@@ -110,7 +110,7 @@ export class HistoryStore {
 
   put(versions: readonly Version[]): Promise<void> {
     return this.next(async () => {
-      for (const version of versions) await this.db.put("versions", version);
+      await this.db.put("versions", ...versions);
       if (versions[0]) await this.refresh(versions[0].doc);
     });
   }
@@ -119,7 +119,7 @@ export class HistoryStore {
   forget(doc: string): Promise<Version[]> {
     return this.next(async () => {
       const versions = await this.list(doc);
-      for (const version of versions) await this.db.delete("versions", version.id);
+      await this.db.delete("versions", ...versions.map(({ id }) => id));
       return versions;
     });
   }

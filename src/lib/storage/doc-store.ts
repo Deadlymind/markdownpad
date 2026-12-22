@@ -68,12 +68,10 @@ export class DocStore {
   }
 
   private async start(): Promise<void> {
-    let docs = sorted(await this.db.all<Doc>("docs")).map((doc) => (isOldSample(doc) ? { ...doc, sample: true } : doc));
-    if (docs.length === 0) {
-      const welcome = await this.makeSample();
-      await this.db.put("docs", welcome);
-      docs = [welcome];
-    }
+    const docs = await this.read().catch(() => {
+      this.db.giveUp();
+      return this.read();
+    });
     let activeId: string | null = null;
     try {
       activeId = localStorage.getItem(ACTIVE_KEY);
@@ -92,8 +90,25 @@ export class DocStore {
     });
     if (this.db.persistent && "BroadcastChannel" in window) {
       this.channel = new BroadcastChannel("markdownpad");
-      this.channel.onmessage = (event: MessageEvent<Word>) => void this.hear(event.data);
+      this.channel.onmessage = (event: MessageEvent<Word>) => void this.hear(event.data).catch(() => undefined);
     }
+  }
+
+  /** Every document there is. On a first visit that is the sample. */
+  private async read(): Promise<Doc[]> {
+    const docs = sorted(await this.db.all<Doc>("docs"));
+    if (docs.length > 0) return docs.map((doc) => (isOldSample(doc) ? { ...doc, sample: true } : doc));
+    const welcome = await this.makeSample();
+    await this.db.put("docs", welcome);
+    return [welcome];
+  }
+
+  /** Asks before the page goes while it holds a text that is kept nowhere else. */
+  private readonly ask = (event: BeforeUnloadEvent): void => event.preventDefault();
+  private guard(on: boolean): void {
+    // Only while it is needed. A page that listens for this is not kept for the way back.
+    if (on) window.addEventListener("beforeunload", this.ask);
+    else window.removeEventListener("beforeunload", this.ask);
   }
 
   private tell(word: Word): void {
@@ -103,6 +118,7 @@ export class DocStore {
   /** Another tab has saved, removed or cleared something. */
   private async hear(word: Word): Promise<void> {
     if (word.kind === "cleared") {
+      this.guard(false);
       location.reload();
       return;
     }
@@ -139,7 +155,7 @@ export class DocStore {
   /** Puts the untouched sample, and titles made by the app, into the language of the page. That is not an edit. */
   async refreshLanguage(): Promise<void> {
     const language = locale();
-    if (this.state.docs.some((doc) => doc.sample)) await this.keepSamplePicture();
+    if (this.state.docs.some((doc) => doc.sample)) await this.keepSamplePicture().catch(() => undefined);
     if (language !== locale()) return;
     let changed = false;
     const docs = this.state.docs.map((doc) => {
@@ -179,21 +195,19 @@ export class DocStore {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    const ids = [...this.dirty];
+    const docs = [...this.dirty].flatMap((id) => this.get(id) ?? []);
     this.dirty.clear();
     let failing = false;
-    for (const id of ids) {
-      const doc = this.get(id);
-      if (!doc) continue;
-      try {
-        await this.db.put("docs", doc);
-        this.tell({ kind: "saved", id });
-      } catch {
-        failing = true;
-        this.dirty.add(id);
-      }
+    try {
+      // In one go: a page that is closing has no time for a second one.
+      await this.db.put("docs", ...docs);
+      for (const { id } of docs) this.tell({ kind: "saved", id });
+    } catch {
+      failing = true;
+      for (const { id } of docs) this.dirty.add(id);
     }
-    if (failing !== this.state.failing && (failing || ids.length > 0)) this.set({ failing });
+    if (docs.length > 0) this.guard(failing || !this.db.persistent);
+    if (failing !== this.state.failing) this.set({ failing });
     return !failing;
   }
 
@@ -307,6 +321,7 @@ export class DocStore {
   async clear(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.dirty.clear();
+    this.guard(false);
     await this.db.clear("docs");
     await this.db.clear("images");
     this.starting = null;

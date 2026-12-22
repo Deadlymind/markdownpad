@@ -681,10 +681,9 @@ html[dir="rtl"] .folio {
   }
 }
 
-/* The list of shortcuts names the keys of the palette under "Everywhere" as they are in other apps, and once
-   more without a name. Here Ctrl+K makes a link, and the right keys stand among the commands of the editor. */
-.k-shortcuts :is(section:last-child div:first-child:not(:only-child), div:has(> dt:empty)),
-.k-shortcuts section:not(:has(dt:not(:empty))) {
+/* The list of shortcuts names the keys of the palette under "Everywhere" as they are in other apps. Here
+   Ctrl+K makes a link, and the right keys stand among the commands of the editor. */
+.k-shortcuts section:last-child div:first-child:not(:only-child) {
   display: none;
 }
 

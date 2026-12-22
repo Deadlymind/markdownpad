@@ -127,10 +127,26 @@ test("keeps versions, compares them word by word and goes back", async ({ page }
   await compare.getByRole("button", { name: "Restore this version" }).click();
   await expect(compare).toBeHidden();
   await expect(text).toHaveValue(/Meetings end at noon\. Everybody brings a pencil\./);
-  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  // The way back leads into this document, even when another one has been opened in the meantime.
+  await drawer(page, "Documents");
+  await list.getByRole("button", { name: "New document" }).click();
+  await page.getByRole("menuitem", { name: "Empty document" }).click();
+  await expect(text).toHaveValue("");
+  const back = page.locator(".k-toasts").getByRole("button", { name: "Undo" });
+  await back.click();
+  await expect(page.getByLabel("Document title")).toHaveValue("The rules");
   await expect(text).toHaveValue(/Meetings end at the first yawn\./);
   // The text from before the way back is a version as well.
+  await drawer(page, "Versions");
   await expect(list.getByText("Before a change").first()).toBeVisible();
+  // Once someone goes on writing, the way back is no longer on offer: it would take that along.
+  await list.getByRole("button", { name: "Actions for Before the revolution" }).click();
+  await page.getByRole("menuitem", { name: "Restore this version" }).click();
+  await expect(back).toBeVisible();
+  await after(text, "Meetings end at noon");
+  await page.keyboard.type(" sharp");
+  await expect(back).toHaveCount(0);
+  await expect(text).toHaveValue(/Meetings end at noon sharp\./);
   await page.reload();
   await expect(page.locator("#drawer").getByText("Before the revolution")).toBeVisible();
   expect(problems).toEqual([]);
@@ -426,9 +442,21 @@ test("keeps two tabs with the same document in step", async ({ page, context }) 
   expect(problems).toEqual([]);
 });
 
-test("works where the browser keeps nothing, and says so", async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { get: () => undefined }));
+test("works where the browser keeps nothing, and says so", async ({ page, context }) => {
   const problems = watch(page);
+  // A database that opens, but gives nothing back.
+  const broken = await context.newPage();
+  await broken.addInitScript(() => {
+    IDBObjectStore.prototype.getAll = () => {
+      throw new DOMException("Internal error", "UnknownError");
+    };
+  });
+  await openEditor(broken);
+  await expect(broken.getByText("Not saved: storage is blocked")).toBeVisible();
+  await expect(typed(broken)).toHaveValue(/^# Minutes of the punctuation committee/);
+  await broken.close();
+  // None at all.
+  await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { get: () => undefined }));
   const text = await openEditor(page);
   await expect(page.getByText("Not saved: storage is blocked")).toBeVisible();
   await text.fill("# Passing through\n");
@@ -436,6 +464,31 @@ test("works where the browser keeps nothing, and says so", async ({ page }) => {
   const [file] = await Promise.all([page.waitForEvent("download"), take(page, /Markdown file/)]);
   expect(readFileSync(await file.path(), "utf8")).toBe("# Passing through\n");
   await shoot(page, "markdownpad-blocked");
+  // A text that is kept nowhere does not go without a question.
+  const questions: string[] = [];
+  page.on("dialog", (dialog) => {
+    questions.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  await expect(typed(page)).toHaveValue(/^# Minutes of the punctuation committee/);
+  expect(questions).toEqual(["beforeunload"]);
+  await page.reload();
+  expect(questions).toHaveLength(1);
+  expect(problems).toEqual([]);
+});
+
+test("keeps the last word of someone who leaves in the middle of it", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  // The page goes at the moment the text changes, long before the pause after which it is saved.
+  const leave = text.evaluate((area: HTMLTextAreaElement) => {
+    area.value = "# Gone in a hurry\n";
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    location.reload();
+  });
+  await Promise.all([page.waitForEvent("load"), leave.catch(() => undefined)]);
+  await expect(typed(page)).toHaveValue("# Gone in a hurry\n");
   expect(problems).toEqual([]);
 });
 
@@ -456,7 +509,7 @@ test.describe("without a connection", () => {
     await page.reload();
     const problems = watch(page);
     const text = await openEditor(page);
-    await text.fill("# Far from any mast\n\nA $\\mathfrak{g}$ and a **bold** word.\n\n```js\nconst signal = null;\n```\n\n```mermaid\nflowchart LR\n  A[No signal] --> B[No problem]\n```\n");
+    await text.fill("# Far from any mast\n\nA $\\mathfrak{g}$, a **bold** and a *slanted* word.\n\n```js\nconst signal = null;\n```\n\n```mermaid\nflowchart LR\n  A[No signal] --> B[No problem]\n```\n");
     const paper = printed(page);
     await expect(paper.locator(".katex-html .mathfrak")).toBeVisible();
     await expect(paper.locator(".hljs-keyword")).toHaveText("const");
@@ -464,7 +517,7 @@ test.describe("without a connection", () => {
     await expect.poll(() => page.evaluate(() => [...document.fonts].some(({ family, status }) => family.includes("KaTeX_Fraktur") && status === "loaded"))).toBe(true);
     const [file] = await Promise.all([page.waitForEvent("download"), take(page, /Web page/)]);
     const web = readFileSync(await file.path(), "utf8");
-    for (const family of ["Literata", "Courier Prime", "KaTeX_Fraktur"]) expect(web).toContain(`@font-face{font-family:"${family}"`);
+    for (const face of ['"Literata";font-style:normal', '"Literata";font-style:italic', '"Courier Prime"', '"KaTeX_Fraktur"']) expect(web).toContain(`@font-face{font-family:${face}`);
     await page.reload();
     await expect(typed(page)).toHaveValue(/^# Far from any mast/);
     expect(problems.filter((problem) => problem.startsWith("error:"))).toEqual([]);

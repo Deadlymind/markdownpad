@@ -324,15 +324,18 @@ test.describe("on a phone", () => {
     await page.waitForTimeout(300);
     await shoot(page, "markdownpad-phone-recipe");
 
-    // The way back from a deletion is within reach, not under the drawer.
+    // The drawer stays open for the next one, and the way back from a deletion is within reach in it.
     await drawer(page, "Documents");
     await list.getByRole("button", { name: "Actions for Pancakes for two" }).tap();
     await page.getByRole("menuitem", { name: "Delete" }).tap();
     await expect(page.getByLabel("Document title")).toHaveValue(`${TITLE}, on the train`);
     await page.waitForTimeout(200);
     await shoot(page, "markdownpad-phone-deleted");
-    await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).tap();
+    await list.locator(".k-toasts").getByRole("button", { name: "Undo" }).tap();
+    await expect(list.getByRole("button", { name: /^Pancakes for two/ })).toBeVisible();
     await expect(page.getByLabel("Document title")).toHaveValue("Pancakes for two");
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
 
     await page.getByRole("button", { name: "More", exact: true }).tap();
     await page.waitForTimeout(200);

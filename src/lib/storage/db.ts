@@ -58,6 +58,8 @@ function wrap<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 type Item = { id: string };
+/** What can be done to the items of one store, in the database and in memory alike. */
+type Shelf = { put: (item: Item) => unknown; delete: (id: string) => unknown; clear: () => unknown };
 
 export class Database<Name extends string> {
   private readonly name: string;
@@ -89,11 +91,22 @@ export class Database<Name extends string> {
           forget();
         };
       },
-      () => {
-        this.persistent = false;
+      (error: unknown) => {
+        // Refused from the start, everything goes on in memory. Later it is a change that could not be saved.
+        if (!this.persistent) return;
+        this.opening = null;
+        throw error;
       },
     );
     return this.opening;
+  }
+
+  /** A database that opens but cannot be read is as good as none: everything goes on in memory. */
+  giveUp(): void {
+    this.db?.close();
+    this.db = null;
+    this.persistent = false;
+    this.opening = Promise.resolve();
   }
 
   private kept(name: Name): Map<string, Item> {
@@ -105,43 +118,69 @@ export class Database<Name extends string> {
     return items;
   }
 
-  private async store(name: Name, mode: IDBTransactionMode): Promise<IDBObjectStore | null> {
+  /** Null when everything is in memory. */
+  private async begin(name: Name, mode: IDBTransactionMode): Promise<IDBTransaction | null> {
     await this.init();
-    return this.db ? this.db.transaction(name, mode).objectStore(name) : null;
+    try {
+      return this.db?.transaction(name, mode) ?? null;
+    } catch {
+      // The browser has closed the connection without a word. It is opened again, once.
+      this.opening = null;
+      await this.init();
+      return this.db?.transaction(name, mode) ?? null;
+    }
+  }
+
+  private async store(name: Name): Promise<IDBObjectStore | null> {
+    return (await this.begin(name, "readonly"))?.objectStore(name) ?? null;
+  }
+
+  /**
+   * Changes items in one go: all of it is stored, or nothing. It is done when the browser says so for the
+   * whole, because a full disk shows only at the very end.
+   */
+  private async change(name: Name, work: (shelf: Shelf) => void): Promise<void> {
+    const transaction = await this.begin(name, "readwrite");
+    if (!transaction) {
+      const items = this.kept(name);
+      work({ put: (item) => items.set(item.id, item), delete: (id) => items.delete(id), clear: () => items.clear() });
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("The database gave up"));
+      work(transaction.objectStore(name));
+      // Otherwise the browser waits for the page before it stores anything, and a page that is closing never answers.
+      transaction.commit?.();
+    });
   }
 
   async all<T extends Item>(name: Name): Promise<T[]> {
-    const store = await this.store(name, "readonly");
+    const store = await this.store(name);
     return store ? ((await wrap(store.getAll())) as T[]) : ([...this.kept(name).values()] as T[]);
   }
 
   /** Every item whose `index` has this value. */
   async where<T extends Item>(name: Name, index: string & keyof T, value: string): Promise<T[]> {
-    const store = await this.store(name, "readonly");
+    const store = await this.store(name);
     return store ? ((await wrap(store.index(index).getAll(value))) as T[]) : ([...this.kept(name).values()] as T[]).filter((item) => item[index] === value);
   }
 
   async get<T extends Item>(name: Name, id: string): Promise<T | undefined> {
-    const store = await this.store(name, "readonly");
+    const store = await this.store(name);
     return store ? ((await wrap(store.get(id))) as T | undefined) : (this.kept(name).get(id) as T | undefined);
   }
 
-  async put(name: Name, value: Item): Promise<void> {
-    const store = await this.store(name, "readwrite");
-    if (store) await wrap(store.put(value));
-    else this.kept(name).set(value.id, value);
+  async put(name: Name, ...items: readonly Item[]): Promise<void> {
+    if (items.length > 0) await this.change(name, (shelf) => items.forEach((item) => shelf.put(item)));
   }
 
-  async delete(name: Name, id: string): Promise<void> {
-    const store = await this.store(name, "readwrite");
-    if (store) await wrap(store.delete(id));
-    else this.kept(name).delete(id);
+  async delete(name: Name, ...ids: readonly string[]): Promise<void> {
+    if (ids.length > 0) await this.change(name, (shelf) => ids.forEach((id) => shelf.delete(id)));
   }
 
-  async clear(name: Name): Promise<void> {
-    const store = await this.store(name, "readwrite");
-    if (store) await wrap(store.clear());
-    else this.kept(name).clear();
+  clear(name: Name): Promise<void> {
+    return this.change(name, (shelf) => shelf.clear());
   }
 }
 

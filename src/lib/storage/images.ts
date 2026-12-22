@@ -70,8 +70,7 @@ export class ImageStore {
       for (const match of content.matchAll(ATTACHMENT_RE)) used.add(match[1]);
     }
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    for (const image of await this.db.all<StoredImage>("images")) {
-      if (!used.has(image.id) && image.createdAt < cutoff) await this.db.delete("images", image.id);
-    }
+    const images = await this.db.all<StoredImage>("images");
+    await this.db.delete("images", ...images.filter(({ id, createdAt }) => !used.has(id) && createdAt < cutoff).map(({ id }) => id));
   }
 }

@@ -8,7 +8,7 @@ import { LanguageRuntime } from "./language";
 import "./globals.css";
 
 /* What is typed, what is printed, and the words on the controls. */
-const literata = Literata({ variable: "--font-literata", subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], display: "swap" });
+const literata = Literata({ variable: "--font-literata", subsets: ["latin"], axes: ["opsz"], display: "swap" });
 const courier = Courier_Prime({ variable: "--font-courier", subsets: ["latin"], weight: "400", display: "swap" });
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], display: "swap" });
 

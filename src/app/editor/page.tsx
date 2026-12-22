@@ -3,6 +3,7 @@ import "@/components/editor/editor.css";
 import type { Metadata, Viewport } from "next";
 import { Workspace } from "@/components/editor/workspace";
 import { documentCss, documentDarkCss, slideCss } from "@/lib/markdown/styles";
+import { slanted } from "../slanted";
 
 export const metadata: Metadata = {
   title: "Editor",
@@ -16,10 +17,10 @@ export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default function EditorPage() {
   return (
-    <>
+    <div className={slanted.variable}>
       {/* The same stylesheet that is written into exported files. */}
       <style dangerouslySetInnerHTML={{ __html: documentCss + documentDarkCss + slideCss }} />
       <Workspace />
-    </>
+    </div>
   );
 }
