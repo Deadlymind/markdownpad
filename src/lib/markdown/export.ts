@@ -1,10 +1,12 @@
 import { locale, t } from "@/i18n";
+import { directionOf } from "@/lib/direction";
 import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
 import type { ImageStore } from "@/lib/storage/images";
-import { directionOf, loadHighlighter, renderMarkdown, renderSlides } from "./engine";
+import { loadHighlighter, renderMarkdown, renderSlides } from "./engine";
 import { enhance } from "./enhance";
 import { deckHtml } from "./deck";
+import { lowerTitles } from "./patch";
 import { sanitizeHtml } from "./sanitize";
 import { documentCss, exportPageCss } from "./styles";
 import { carriedFonts, withRealNames } from "./typeface";
@@ -15,6 +17,8 @@ export type ExportOptions = {
   mermaid: boolean;
   /** Null where no pictures are kept, as on the home page. */
   images: ImageStore | null;
+  /** Shown on this page and not taken away: pictures need not be written into the text. */
+  here?: boolean;
 };
 
 /** `[label]: attachment:id` */
@@ -28,10 +32,12 @@ const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(da
 const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
 
 /** Sanitised, code highlighted, maths as MathML, diagrams as inline SVG, pictures inside. */
-async function finish(html: string, { theme, images }: ExportOptions): Promise<string> {
+async function finish(html: string, { theme, images, here = false }: ExportOptions): Promise<string> {
   const root = document.createElement("div");
   root.innerHTML = sanitizeHtml(html);
-  await enhance(root, { images, imageMode: "data", mathOutput: "mathml", look: theme, dark: false, interactive: false });
+  await enhance(root, { images, imageMode: here ? "object" : "data", mathOutput: "mathml", look: theme, dark: false, interactive: false });
+  // The page around it already has a first-level heading.
+  if (here) lowerTitles(root);
   for (const el of root.querySelectorAll("*")) {
     for (const name of INTERNAL_ATTRIBUTES) el.removeAttribute(name);
   }

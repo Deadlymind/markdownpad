@@ -37,7 +37,7 @@ let mermaidCounter = 0;
 type Diagram = { svg: string } | { error: string };
 const OFFLINE = "The part that draws diagrams could not be loaded. Check your connection and edit the diagram to try again.";
 const diagramCache = new Map<string, Diagram>();
-/** The last drawing shown in each diagram position, kept on screen while a new one is prepared. */
+/** The last drawing shown at each place, kept on screen while a new one is prepared. */
 const lastDiagrams = new WeakMap<HTMLElement, string[]>();
 
 // A library that could not be fetched is asked for again next time, not given up on.
@@ -158,6 +158,12 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   el.dataset.rendered = "true";
   if ("svg" in diagram) {
     el.innerHTML = diagram.svg;
+    // A picture without a name says nothing to a screen reader, so it is called by its own words.
+    const svg = el.querySelector("svg");
+    if (svg && !svg.hasAttribute("aria-labelledby")) {
+      const words = [...svg.querySelectorAll("text, foreignObject")].map((label) => label.textContent?.trim() ?? "").filter(Boolean);
+      svg.setAttribute("aria-label", words.join(", ").slice(0, 300) || t("Diagram"));
+    }
     return;
   }
   el.replaceChildren();
@@ -241,12 +247,18 @@ export function enhance(root: HTMLElement, options: EnhanceOptions): Promise<voi
     }
   }
 
-  const diagrams = [...root.querySelectorAll<HTMLElement>(".md-mermaid:not([data-rendered])")];
-  if (diagrams.length > 0) {
-    const previous = lastDiagrams.get(root) ?? [];
+  const diagrams = [...root.querySelectorAll<HTMLElement>(".md-mermaid")];
+  if (diagrams.some((el) => !el.dataset.rendered)) {
+    const before = lastDiagrams.get(root) ?? [];
+    // With one more or one less of them, the old drawing at a place belongs to another diagram.
+    const previous = before.length === diagrams.length ? before : [];
     const current: string[] = [];
     lastDiagrams.set(root, current);
     diagrams.forEach((el, index) => {
+      if (el.dataset.rendered) {
+        current[index] = previous[index] ?? el.querySelector("svg")?.outerHTML ?? "";
+        return;
+      }
       const code = el.textContent ?? "";
       const cached = diagramCache.get(diagramKey(code, options.look, options.dark));
       if (cached) {

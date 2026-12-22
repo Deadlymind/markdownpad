@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { ClearWork } from "@/components/site/clear-work";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -6,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy/" },
 };
 
-const sections: { title: string; body: string[] }[] = [
+const sections: { title: string; body: string[]; control?: ReactNode }[] = [
   {
     title: "The short version",
     body: ["MarkdownPad never receives what you write. The editor, the preview and every export run inside your own browser tab. We have no servers that process documents, no database and no user accounts."],
@@ -15,8 +17,9 @@ const sections: { title: string; body: string[] }[] = [
     title: "Where your documents live",
     body: [
       "Documents, their earlier versions and the images you paste or drop into them are saved in your browser's own storage (IndexedDB) on your device, so they are still there when you come back. They are tied to this browser on this device: they do not sync anywhere, and other websites cannot read them.",
-      "You can delete a document from the list of documents at any time; its earlier versions go with it. Clearing the site data for MarkdownPad in your browser settings removes everything at once. Images that are no longer used by any document are removed automatically.",
+      "You can delete a document from the list of documents at any time; its earlier versions go with it. Images that are no longer used by any document are removed automatically. To remove everything at once, use the button below, or clear the site data for MarkdownPad in your browser settings.",
     ],
+    control: <ClearWork />,
   },
   {
     title: "Data we collect",
@@ -66,13 +69,14 @@ export default function PrivacyPage() {
           <p>MarkdownPad has no backend: it cannot see, store or share your documents.</p>
         </div>
       </header>
-      {sections.map(({ title, body }) => (
+      {sections.map(({ title, body, control }) => (
         <section key={title} className="folio-row">
           <h2>{title}</h2>
           <div className="folio-text">
             {body.map((text) => (
               <p key={text}>{text}</p>
             ))}
+            {control}
           </div>
         </section>
       ))}

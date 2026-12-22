@@ -60,7 +60,7 @@ describe("place", () => {
   it("puts every word near its twin and on the same line", () => {
     expect(twins.every((chunk) => chunk >= 0)).toBe(true);
     seen.words.forEach((word) => {
-      const near = items.filter((item) => item.base === word.base && source.slice(item.from, item.to).includes(word.text));
+      const near = items.filter((item) => item.base === word.base && source.slice(item.from, item.to).replaceAll("*", "").includes(word.text));
       expect(near.length).toBeGreaterThan(0);
       expect(Math.min(...near.map((item) => Math.abs(item.left - word.left)))).toBeLessThan(60);
     });

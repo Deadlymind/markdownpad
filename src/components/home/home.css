@@ -77,8 +77,9 @@ html[dir="rtl"] .room {
   background: var(--accent);
 }
 .grip:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 3px solid var(--paper);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ink);
 }
 
 /* One document, twice ------------------------------------------------------------------- */
@@ -166,36 +167,37 @@ html[dir="rtl"] .live-typed {
   position: relative;
   font-style: normal;
 }
+/* Heavier strikes grow with the size of the letter, but not in step: small text stays even enough to read. */
 .t0 {
   top: 0.014em;
-  -webkit-text-stroke: 0.012em currentColor;
+  -webkit-text-stroke: calc(0.007em + 0.05px) currentColor;
 }
 .t1 {
   top: -0.012em;
 }
 .t2 {
   top: 0.006em;
-  -webkit-text-stroke: 0.02em currentColor;
+  -webkit-text-stroke: calc(0.014em + 0.08px) currentColor;
 }
 .t3 {
   top: -0.018em;
-  -webkit-text-stroke: 0.008em currentColor;
+  -webkit-text-stroke: calc(0.004em + 0.05px) currentColor;
 }
 .t4 {
   top: 0.02em;
 }
 .t5 {
-  -webkit-text-stroke: 0.026em currentColor;
+  -webkit-text-stroke: calc(0.018em + 0.1px) currentColor;
 }
 .t6 {
   top: -0.006em;
 }
 .t7 {
   top: 0.01em;
-  -webkit-text-stroke: 0.016em currentColor;
+  -webkit-text-stroke: calc(0.01em + 0.06px) currentColor;
 }
 .dry {
-  opacity: 0.78;
+  opacity: 0.8;
 }
 .guide {
   position: absolute;
@@ -336,6 +338,14 @@ html[dir="rtl"] .live-typed {
   width: 100%;
   max-width: none !important;
 }
+.live.diagram .md-mermaid {
+  --stroke: var(--ink);
+  --box: var(--ground);
+}
+.dark .live.diagram .md-mermaid {
+  --stroke: var(--soft);
+  --box: var(--wash);
+}
 .live.diagram.tall {
   display: none;
 }
@@ -348,14 +358,15 @@ html[dir="rtl"] .live-typed {
 }
 @media (max-width: 900px) {
   .room {
-    --edge: 30px;
+    --edge: clamp(30px, 8.4vw, 76px);
+    --outer: clamp(20px, 5vw, 44px);
   }
   .live-page {
-    grid-template-columns: 30px [wide-start text-start] minmax(0, 1fr) [text-end wide-end] 20px;
+    grid-template-columns: var(--edge) [wide-start text-start] minmax(0, 1fr) [text-end wide-end] var(--outer);
   }
   .live-head {
     top: 26px;
-    padding-inline: 30px 20px;
+    padding-inline: var(--edge) var(--outer);
     font-size: 15px;
   }
   .live-head em {
@@ -368,10 +379,10 @@ html[dir="rtl"] .live-typed {
     padding: 84px 0 0;
   }
   .live.hero .live-page {
-    padding-bottom: 30px;
+    padding-bottom: 14px;
   }
   .live.hero .live-page > h1 {
-    font-size: clamp(2.9rem, 13.2vw, 7rem);
+    font-size: clamp(2.8rem, 12.9vw, 6.6rem);
   }
   .live.hero .live-page > hr {
     margin-block: 0.7em 1.2em;
@@ -382,10 +393,12 @@ html[dir="rtl"] .live-typed {
   .hero-go {
     position: sticky;
     inset: auto 0 0;
-    padding: 12px 20px calc(12px + env(safe-area-inset-bottom)) 30px;
-    border-top: 1px solid var(--hair);
-    background: var(--paper);
+    padding: 12px var(--outer) calc(12px + env(safe-area-inset-bottom)) var(--edge);
+    background: linear-gradient(to right, var(--plate) var(--x), var(--paper) 0);
     pointer-events: auto;
+  }
+  html[dir="rtl"] .hero-go {
+    background: linear-gradient(to left, var(--plate) var(--x), var(--paper) 0);
   }
   .hero-go > div {
     position: static;

@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type ButtonHTMLAttributes, createContext, type KeyboardEvent, type MouseEvent, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 type Props = {
@@ -18,14 +18,20 @@ type Props = {
   tip?: string;
   /** Anything but plain choices, such as a slider: then it is a panel, not a menu. */
   panel?: boolean;
+  /** Leaves the focus in the text, so that a phone does not put its keyboard away. */
+  calm?: boolean;
   menuClass?: string;
   children: ReactNode;
 } & Pick<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "id">;
 
 const GAP = 6;
+const ITEMS = ".menu-item:not([aria-disabled=true])";
+/** What the choices need to know: in a panel they are plain buttons, in a menu they are menu items. */
+const Around = createContext({ panel: false, calm: false });
+const stayPut = (event: MouseEvent) => event.preventDefault();
 
 /** A button with a sheet of choices. The browser closes it on Escape and on a click elsewhere. */
-export function Menu({ face, label, className = "", align = "start", above = false, tip, panel = false, menuClass = "", children, ...rest }: Props) {
+export function Menu({ face, label, className = "", align = "start", above = false, tip, panel = false, calm = false, menuClass = "", children, ...rest }: Props) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -49,8 +55,8 @@ export function Menu({ face, label, className = "", align = "start", above = fal
   };
 
   const steer = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (panel && !(event.target as Element).matches("[role^=menuitem]")) return;
-    const items = [...(sheet.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not([aria-disabled=true])") ?? [])];
+    if (panel && !(event.target as Element).matches(".menu-item")) return;
+    const items = [...(sheet.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = event.key === "ArrowDown" ? (at + 1) % items.length : event.key === "ArrowUp" ? (at - 1 + items.length) % items.length : event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : -1;
     if (to >= 0) {
@@ -66,7 +72,7 @@ export function Menu({ face, label, className = "", align = "start", above = fal
 
   return (
     <>
-      <button ref={button} type="button" className={className} popoverTarget={id} aria-haspopup={panel ? "dialog" : "menu"} aria-expanded={open} aria-label={tip ? label : undefined} data-tip={tip} {...rest}>
+      <button ref={button} type="button" className={className} onMouseDown={calm ? stayPut : undefined} popoverTarget={id} aria-haspopup={panel ? "dialog" : "menu"} aria-expanded={open} aria-label={tip ? label : undefined} data-tip={tip} {...rest}>
         {face}
       </button>
       <div
@@ -84,12 +90,13 @@ export function Menu({ face, label, className = "", align = "start", above = fal
         onToggle={(event) => {
           if (event.newState !== "open") return;
           place();
-          const first = sheet.current?.querySelector<HTMLElement>("[role^=menuitem][aria-checked=true], [data-first]") ?? sheet.current?.querySelector<HTMLElement>("[role^=menuitem], button, input, select, a");
+          if (calm && document.activeElement instanceof HTMLTextAreaElement) return;
+          const first = sheet.current?.querySelector<HTMLElement>(".menu-item[aria-checked=true], [data-first]") ?? sheet.current?.querySelector<HTMLElement>(".menu-item, button, input, select, a");
           first?.focus();
         }}
         onKeyDown={steer}
       >
-        {open ? children : null}
+        {open ? <Around value={{ panel, calm }}>{children}</Around> : null}
       </div>
     </>
   );
@@ -115,15 +122,18 @@ type ItemProps = {
 };
 
 export function MenuItem({ icon, note, keys, checked, radio = false, blocked, tone, stay = false, onPick, children, user = false }: ItemProps) {
+  const { panel, calm } = useContext(Around);
   return (
     <button
       type="button"
-      role={checked === undefined ? "menuitem" : radio ? "menuitemradio" : "menuitemcheckbox"}
-      aria-checked={checked}
+      role={panel ? undefined : checked === undefined ? "menuitem" : radio ? "menuitemradio" : "menuitemcheckbox"}
+      aria-checked={panel ? undefined : checked}
+      aria-pressed={panel ? checked : undefined}
       aria-disabled={blocked ? true : undefined}
       className="menu-item"
       data-tone={tone}
-      tabIndex={-1}
+      tabIndex={panel ? undefined : -1}
+      onMouseDown={calm ? stayPut : undefined}
       onClick={(event) => {
         if (blocked) return;
         // Closed first, so that whatever happens next can take the focus.
@@ -142,8 +152,9 @@ export function MenuItem({ icon, note, keys, checked, radio = false, blocked, to
 }
 
 export function MenuLink({ href, icon, current, children }: { href: string; icon?: ReactNode; current?: boolean; children: ReactNode }) {
+  const { panel } = useContext(Around);
   return (
-    <Link href={href} role="menuitem" className="menu-item" tabIndex={-1} aria-current={current ? "page" : undefined} onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}>
+    <Link href={href} role={panel ? undefined : "menuitem"} className="menu-item" tabIndex={panel ? undefined : -1} aria-current={current ? "page" : undefined} onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}>
       {icon}
       <span className="menu-words">{children}</span>
     </Link>

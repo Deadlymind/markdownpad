@@ -18,4 +18,10 @@ describe("validateSettings", () => {
     expect(validateSettings({ viewMode: "focus", editorFontSize: 14, previewTheme: "github" })).toMatchObject({ viewMode: "editor", quiet: true, editorFontSize: 17, previewTheme: "github" });
     expect(validateSettings({ version: 2, editorFontSize: 14 }).editorFontSize).toBe(14);
   });
+
+  it("keeps the text at a size that can be read", () => {
+    expect(validateSettings({ version: 2, editorFontSize: 21.4 }).editorFontSize).toBe(21);
+    expect(validateSettings({ version: 2, editorFontSize: 400 }).editorFontSize).toBe(28);
+    expect(validateSettings({ version: 2, editorFontSize: 1 }).editorFontSize).toBe(13);
+  });
 });

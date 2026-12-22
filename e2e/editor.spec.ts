@@ -1,0 +1,330 @@
+// What the editor can do beyond typing: blocks, tables, versions, slides, folders, pictures.
+import { expect, test } from "@playwright/test";
+import { after, barriers, drawer, openEditor, printed, select, typed } from "./desk";
+import { png } from "./samples";
+import { settle, shoot, sizes, watch } from "./site";
+
+test.use({ viewport: sizes.desktop });
+
+test("offers blocks after a slash, and steers a table with Tab", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("# Cake sale\n\n");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("/");
+  const list = page.getByRole("listbox", { name: "Insert" });
+  await expect(list.getByRole("option")).toHaveCount(17);
+  await page.waitForTimeout(150);
+  await shoot(page, "markdownpad-slash");
+  expect(await barriers(page)).toEqual([]);
+  await page.keyboard.type("tab");
+  await expect(list.getByRole("option").first()).toHaveText(/Table/);
+  await page.keyboard.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(text).toBeFocused();
+
+  for (const word of ["Cake", "Baker", "Slices"]) {
+    await page.keyboard.type(word);
+    await page.keyboard.press("Tab");
+  }
+  for (const word of ["Lemon", "The hash", "12"]) {
+    await page.keyboard.type(word);
+    await page.keyboard.press("Tab");
+  }
+  const table = printed(page).locator("table");
+  await expect(table.locator("th")).toHaveText(["Cake", "Baker", "Slices"]);
+  await expect(table.locator("tbody tr").first().locator("td")).toHaveText(["Lemon", "The hash", "12"]);
+
+  const tools = page.getByRole("group", { name: "Table" });
+  await tools.getByRole("button", { name: "Add a column" }).click();
+  await expect(table.locator("tr").first().locator("th")).toHaveCount(4);
+  await tools.getByRole("button", { name: "Align right" }).click();
+  await expect(tools.getByRole("button", { name: "Align right" })).toHaveAttribute("aria-pressed", "true");
+  await shoot(page, "markdownpad-table");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await expect(table.locator("tr").first().locator("th")).toHaveCount(3);
+
+  // Escape sends the list away, and the slash stays a slash.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(text).toHaveValue(/\/$/);
+  expect(problems).toEqual([]);
+});
+
+test("finds and replaces, in one step to undo", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("The dash, the DASH, and the dashboard.\n\nA dash of salt.\n");
+  await page.keyboard.press("Control+h");
+  const field = page.getByRole("textbox", { name: "Find", exact: true });
+  await field.fill("dash");
+  await expect(page.locator(".find-count")).toHaveText(/ of 4$/);
+  await page.getByRole("button", { name: "Match case" }).click();
+  await expect(page.locator(".find-count")).toHaveText(/ of 3$/);
+  await page.getByRole("button", { name: "Whole word" }).click();
+  await expect(page.locator(".find-count")).toHaveText(/ of 2$/);
+  await page.getByRole("textbox", { name: "Replace with" }).fill("comma");
+  await shoot(page, "markdownpad-find");
+  expect(await barriers(page)).toEqual([]);
+  await page.getByRole("button", { name: "Replace all" }).click();
+  await expect(text).toHaveValue("The comma, the DASH, and the dashboard.\n\nA comma of salt.\n");
+  await expect(page.getByText("Replaced 2 matches")).toBeVisible();
+  await page.getByRole("button", { name: "Regular expression" }).click();
+  await field.fill("(");
+  await expect(page.locator(".find-count")).toHaveText("Invalid pattern");
+  await expect(page.getByText("Check that all brackets and parentheses are paired.")).toBeVisible();
+  await field.press("Escape");
+  await page.keyboard.press("Control+z");
+  await expect(text).toHaveValue(/^The dash/);
+  expect(problems).toEqual([]);
+});
+
+test("keeps versions, compares them word by word and goes back", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("# The rules\n\nMeetings end at noon. Everybody brings a pencil.\n\nCake is served afterwards.\n");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Version kept")).toBeVisible();
+  await select(text, "noon");
+  await page.keyboard.type("the first yawn");
+  await select(text, " Everybody brings a pencil.");
+  await page.keyboard.press("Delete");
+  await after(text, "afterwards");
+  await page.keyboard.type(", and before");
+
+  const list = await drawer(page, "Versions");
+  const row = list.getByRole("listitem").filter({ hasText: "Kept by hand" }).first();
+  await row.getByRole("button").first().click();
+  const compare = page.locator(".compare");
+  await expect(compare.locator(".compare-text ins").first()).toHaveText("the first yawn");
+  await expect(compare.locator(".compare-text del").first()).toHaveText("noon");
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-compare");
+  expect(await barriers(page)).toEqual([]);
+
+  await compare.getByRole("button", { name: "Name this version" }).click();
+  const ask = page.getByRole("dialog", { name: "Name this version" });
+  await ask.getByRole("textbox").fill("Before the revolution");
+  await shoot(page, "markdownpad-ask");
+  await page.keyboard.press("Enter");
+  await expect(list.getByText("Before the revolution")).toBeVisible();
+
+  await compare.getByRole("button", { name: "Restore this version" }).click();
+  await expect(compare).toBeHidden();
+  await expect(text).toHaveValue(/Meetings end at noon\. Everybody brings a pencil\./);
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(text).toHaveValue(/Meetings end at the first yawn\./);
+  // The text from before the way back is a version as well.
+  await expect(list.getByText("Before a change").first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#drawer").getByText("Before the revolution")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("shows the document as slides, over the whole screen", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await page.keyboard.press("Alt+5");
+  const deck = page.getByRole("region", { name: "Slides" });
+  await expect(deck.locator(".slide")).toHaveCount(5);
+  await expect(deck.locator(".md-mermaid svg")).toBeVisible({ timeout: 30_000 });
+  await deck.getByRole("button", { name: "Slide 2: Who does what" }).click();
+  await expect(deck.locator(".slide[data-now]")).toContainText("Who does what");
+  await expect(page.getByText("Slide 2 of 5")).toBeVisible();
+  await page.waitForTimeout(300);
+  await shoot(page, "markdownpad-slides");
+  expect(await barriers(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Show full screen" }).click();
+  const show = page.getByRole("dialog", { name: "Slides" });
+  await expect(show.getByRole("status")).toHaveText("Slide 2 of 5");
+  await page.waitForTimeout(500);
+  await shoot(page, "markdownpad-show");
+  await page.keyboard.press("ArrowRight");
+  await expect(show.getByRole("status")).toHaveText("Slide 3 of 5");
+  await page.keyboard.press("End");
+  await expect(show.getByRole("status")).toHaveText("Slide 5 of 5");
+  await page.keyboard.press("Home");
+  await expect(show.getByRole("status")).toHaveText("Slide 1 of 5");
+  await page.waitForTimeout(500);
+  await shoot(page, "markdownpad-show-first");
+  await show.getByRole("button", { name: "Leave the slides" }).click();
+  await expect(show).toBeHidden();
+
+  // A text without three dashes is one slide, and can be cut at its headings.
+  await text.fill("# Bread\n\nFlour and time.\n\n## Flour\n\nMuch.\n\n## Time\n\nMore.\n");
+  await expect(deck.locator(".slide")).toHaveCount(1);
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-one-slide");
+  await deck.getByRole("button", { name: "Start a new slide at each heading" }).click();
+  await expect(deck.locator(".slide")).toHaveCount(3);
+  await expect(text).toHaveValue(/time\.\n\n---\n\n## Flour/);
+  expect(problems).toEqual([]);
+});
+
+test("starts from templates, sorts into folders, and brings back what was deleted", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("");
+  await expect(page.getByRole("button", { name: "Letter" })).toBeVisible();
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-empty");
+  await page.getByRole("button", { name: "Letter" }).click();
+  await expect(page.getByLabel("Document title")).toHaveValue("Your trumpet, seven in the morning");
+
+  const list = await drawer(page, "Documents");
+  for (const name of ["Minutes", "Recipe", "Readme"]) {
+    await list.getByRole("button", { name: "New document" }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  }
+  await expect(list.locator(".doc")).toHaveCount(4);
+  await list.getByRole("button", { name: "Actions for Pancakes for two" }).click();
+  await page.getByRole("menuitem", { name: "Move to a folder" }).click();
+  await page.getByRole("dialog", { name: "Move to a folder" }).getByRole("textbox").fill("Kitchen");
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("button", { name: /^Kitchen/ })).toBeVisible();
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-documents");
+  expect(await barriers(page)).toEqual([]);
+
+  await list.getByRole("textbox", { name: "Search all documents" }).fill("lumps");
+  await expect(list.locator(".doc")).toHaveCount(1);
+  await shoot(page, "markdownpad-search");
+  await list.locator(".doc-open").click();
+  await expect(page.locator(".find-count")).toHaveText("1 of 1");
+  await list.getByRole("button", { name: "Clear search" }).click();
+
+  await list.getByRole("button", { name: "Actions for Pancakes for two" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(list.getByText("Pancakes for two")).toHaveCount(0);
+  await page.getByText("Deleted “Pancakes for two”").waitFor();
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByRole("button", { name: /^Pancakes for two/ })).toBeVisible();
+
+  await (await drawer(page, "Outline")).getByRole("button", { name: "How it is done" }).click();
+  await expect(page.locator(".outline [aria-current]")).toHaveText(/How it is done/);
+  expect(problems).toEqual([]);
+});
+
+test("takes pictures, files and text from other programs", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await text.fill("# Album\n\n");
+  await page.keyboard.press("Control+End");
+  const files = page.locator('input[type="file"]').first();
+  await files.setInputFiles(png(480, 220, undefined, "Morning walk.png"));
+  await expect(page.getByText("Image embedded")).toBeVisible();
+  await expect(text).toHaveValue(/!\[Morning walk\]\(attachment:[a-z0-9-]+\)$/);
+  const picture = printed(page).locator("img");
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await text.evaluate((area) => {
+    const data = new DataTransfer();
+    data.setData("text/html", "<h2>From a web page</h2><ul><li>with <b>bold</b> words</li><li>and a <a href='https://example.org/'>link</a></li></ul>");
+    data.setData("text/plain", "From a web page\nwith bold words\nand a link");
+    area.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(text).toHaveValue(/## From a web page\n\n- with \*\*bold\*\* words\n- and a \[link\]\(https:\/\/example\.org\/\)/);
+  await shoot(page, "markdownpad-picture");
+
+  await files.setInputFiles([
+    { name: "From elsewhere.md", mimeType: "text/markdown", buffer: Buffer.from("\uFEFF# Hello\r\n\r\nFrom a file.\r\n") },
+    { name: "notes.html", mimeType: "text/html", buffer: Buffer.from("<h1>Notes</h1><p>Written <em>elsewhere</em>.</p>") },
+  ]);
+  await expect(page.getByText("2 files opened")).toBeVisible();
+  await expect(page.getByLabel("Document title")).toHaveValue("notes");
+  await expect(typed(page)).toHaveValue(/^# Notes\n\nWritten \*elsewhere\*\.\n$/);
+  const list = await drawer(page, "Documents");
+  await list.getByRole("button", { name: /^From elsewhere/ }).click();
+  await expect(typed(page)).toHaveValue("# Hello\n\nFrom a file.\n");
+  expect(problems).toEqual([]);
+});
+
+test("dims the rest, keeps the line in the middle, and changes the page", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  await page.getByRole("button", { name: "Focus on the paragraph" }).click();
+  await page.getByRole("button", { name: "Typewriter mode" }).click();
+  await select(text, "The semicolon sent its apologies");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(400);
+  const middle = await page.evaluate(() => {
+    const lit = document.querySelector(".editor-mirror .lit")?.getBoundingClientRect();
+    const frame = document.querySelector(".typed-frame")?.getBoundingClientRect();
+    return lit && frame ? (lit.top - frame.top) / frame.height : -1;
+  });
+  expect(middle).toBeGreaterThan(0.3);
+  expect(middle).toBeLessThan(0.55);
+  await shoot(page, "markdownpad-focus");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.waitForTimeout(150);
+  await shoot(page, "markdownpad-settings");
+  expect(await barriers(page)).toEqual([]);
+  await page.getByRole("switch", { name: "Dim everything but the paragraph" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Page style" }).click();
+  await page.getByRole("menuitemradio", { name: /GitHub/ }).click();
+  await expect(printed(page).locator(".md-body")).toHaveClass(/md-theme-github/);
+  await page.waitForTimeout(200);
+  await shoot(page, "markdownpad-github");
+  expect(problems).toEqual([]);
+});
+
+test("has everything in the dark, in German and from right to left", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openEditor(page);
+  await drawer(page, "Outline");
+  await shoot(page, "markdownpad-dark-outline");
+  expect(await barriers(page)).toEqual([]);
+  await page.keyboard.press("Alt+5");
+  await expect(page.locator(".deck-list .slide")).toHaveCount(5);
+  await page.waitForTimeout(500);
+  await shoot(page, "markdownpad-dark-slides");
+  expect(await barriers(page)).toEqual([]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.keyboard.press("Alt+2");
+  for (const language of ["de", "ar"]) {
+    await page.goto(`/editor/?lang=${language}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
+    await expect(page.locator(".desk[data-ready]")).toBeVisible();
+    await settle(page, 900);
+    await shoot(page, `markdownpad-${language}`);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("clears everything it has kept, after asking", async ({ page }) => {
+  const problems = watch(page);
+  await page.goto("/privacy/");
+  await settle(page);
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("Nothing is saved in this browser.")).toBeVisible();
+
+  const text = await openEditor(page);
+  await text.fill("# A secret\n\nNobody knows.\n");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Version kept")).toBeVisible();
+  await page.goto("/privacy/");
+  await settle(page);
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  const ask = page.getByRole("dialog", { name: "Clear all saved work?" });
+  await expect(ask).toContainText("1 document, its earlier versions and its pictures");
+  await shoot(page, "markdownpad-clear");
+  expect(await barriers(page)).toEqual([]);
+  await ask.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("All saved work is gone from this browser.")).toBeVisible();
+  await openEditor(page);
+  await expect(typed(page)).toHaveValue(/^# Minutes of the punctuation committee/);
+  expect(problems).toEqual([]);
+});

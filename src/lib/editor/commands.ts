@@ -463,14 +463,13 @@ export function offsetOfLine(value: string, line: number): number {
 
 /**
  * Applies an edit to a textarea through `execCommand`, which records it in the browser's undo
- * history. If that is unavailable the text is set directly.
+ * history. If that is unavailable, or the focus should stay elsewhere, the text is set directly.
  */
-export function applyEdit(textarea: HTMLTextAreaElement, edit: Edit): void {
-  textarea.focus({ preventScroll: true });
+export function applyEdit(textarea: HTMLTextAreaElement, edit: Edit, focus = true): void {
+  if (focus) textarea.focus({ preventScroll: true });
   textarea.setSelectionRange(edit.from, edit.to);
   let done = false;
-  // execCommand acts on whatever has focus. If the editor could not take focus (it is hidden in
-  // preview-only mode), the text is set directly instead.
+  // execCommand acts on whatever has focus. A text box that is hidden cannot take it.
   if (document.activeElement === textarea) {
     try {
       if (edit.insert === "") done = edit.from === edit.to ? true : document.execCommand("delete");

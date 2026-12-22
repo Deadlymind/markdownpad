@@ -23,6 +23,9 @@ export type Settings = {
   quiet: boolean;
 };
 
+/** The settings that are on or off. */
+export type Switch = { [Key in keyof Settings]: Settings[Key] extends boolean ? Key : never }[keyof Settings];
+
 export const DEFAULT_SETTINGS: Settings = {
   viewMode: "split",
   previewTheme: "serif",
@@ -46,7 +49,8 @@ export const PREVIEW_THEMES: { value: PreviewTheme; label: string; hint: string 
   { value: "compact", label: "Compact", hint: "Dense, for notes and specs" },
 ];
 
-export const FONT_SIZES = [14, 15, 16, 17, 18, 19, 20, 22, 24];
+/** Sizes of the typed text, in pixels. */
+export const SIZES = { min: 13, max: 28 } as const;
 
 const KEY = "markdownpad:settings";
 /**
@@ -78,7 +82,7 @@ export function validateSettings(raw: unknown): Settings {
   if (typeof r.splitRatio === "number" && Number.isFinite(r.splitRatio)) s.splitRatio = Math.min(0.8, Math.max(0.2, r.splitRatio));
   if (typeof r.editorFontSize === "number" && Number.isFinite(r.editorFontSize)) {
     const size = r.version === VERSION ? r.editorFontSize : r.editorFontSize + 3;
-    s.editorFontSize = FONT_SIZES.reduce((best, one) => (Math.abs(one - size) < Math.abs(best - size) ? one : best), FONT_SIZES[0]);
+    s.editorFontSize = Math.round(Math.min(SIZES.max, Math.max(SIZES.min, size)));
   }
   return s;
 }
@@ -116,6 +120,13 @@ class SettingsStore {
       // Settings still apply for this visit.
     }
     for (const listener of this.listeners) listener();
+  };
+
+  /** Turns something on or off, or to the other of the two. */
+  turn = (name: Switch, on = !this.getSnapshot()[name]) => {
+    const patch: Partial<Settings> = {};
+    patch[name] = on;
+    this.update(patch);
   };
 
   /** Back to how a first visitor finds it. */

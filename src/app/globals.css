@@ -227,6 +227,18 @@ html:not(.dark) .when-dark {
   cursor: progress;
   opacity: 0.7;
 }
+.btn.small {
+  min-height: 34px;
+  padding: 5px 13px;
+  gap: 8px;
+  font-size: 14.5px;
+}
+.btn:disabled {
+  border-color: var(--hair);
+  background: none;
+  color: var(--soft);
+  cursor: default;
+}
 .icon {
   display: inline-grid;
   place-items: center;
@@ -572,6 +584,21 @@ html[dir="rtl"] .folio {
 }
 .folio-text .btn {
   margin-top: 1.1em;
+}
+.clear-work {
+  font-family: var(--sans);
+}
+.clear-work [role="status"] {
+  margin-top: 10px;
+  font-size: 16px;
+  color: var(--soft);
+}
+.clear-work [data-failed] {
+  color: var(--red);
+}
+.clear-note {
+  margin-top: 10px;
+  color: var(--soft);
 }
 .folio-note {
   font-size: 15.5px;

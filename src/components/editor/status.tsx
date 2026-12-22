@@ -1,0 +1,47 @@
+"use client";
+
+import { Check, CircleHelp, TriangleAlert } from "lucide-react";
+import { t } from "@/i18n";
+import { computeStats, formatCount, formatReadingTime } from "@/lib/markdown/stats";
+import { useLocale } from "@/use-locale";
+import { Menu } from "../ui/menu";
+import { desk, useCell, useDocs } from "./desk";
+import { HelpItems } from "./help";
+
+/** A selection longer than this is not counted word by word on every move. */
+const MOST = 100_000;
+
+export function Status() {
+  const language = useLocale();
+  const { persistent, failing } = useDocs();
+  const caret = useCell(desk.writer.caret);
+  const stats = useCell(desk.stats);
+  const number = (value: number) => value.toLocaleString(language);
+
+  const selected = caret.end - caret.start;
+  const words = selected > 0 && selected < MOST ? computeStats(desk.writer.state().value.slice(caret.start, caret.end), language).words : 0;
+  const lost = !persistent ? t("Not saved: storage is blocked") : failing ? t("The last change could not be saved") : null;
+
+  return (
+    <footer className="status">
+      <p className="status-saved" data-lost={lost ? "" : undefined} role="status">
+        {lost ? <TriangleAlert size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+        <span>{lost ?? t("Saved in this browser")}</span>
+      </p>
+      <p className="status-place" translate="no">
+        {selected > 0
+          ? `${formatCount(words, "{count} word", "{count} words")}, ${formatCount(selected, "{count} char selected", "{count} chars selected")}`
+          : t("Ln {line}, Col {column}", { line: number(caret.line), column: number(caret.column) })}
+      </p>
+      <p className="status-count" translate="no" title={`${formatCount(stats.characters, "{count} character", "{count} characters")}, ${formatCount(stats.lines, "{count} line", "{count} lines")}`}>
+        <span>{formatCount(stats.words, "{count} word", "{count} words")}</span>
+        <span className="status-more">{formatCount(stats.characters, "{count} character", "{count} characters")}</span>
+        <span className="status-more">{formatCount(stats.lines, "{count} line", "{count} lines")}</span>
+        <span className="status-time">{formatReadingTime(stats.readingMinutes)}</span>
+      </p>
+      <Menu label={t("Help")} tip={t("Help")} above align="end" className="status-help" face={<CircleHelp size={18} aria-hidden="true" />}>
+        <HelpItems />
+      </Menu>
+    </footer>
+  );
+}

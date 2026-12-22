@@ -2,6 +2,7 @@ import common from "highlight.js/lib/common";
 import katex from "katex";
 import { loadHighlighter, renderMarkdown } from "@/lib/markdown/engine";
 import { codeText, diagramText, formulaText, heroText } from "./documents";
+import { tallDrawing, wideDrawing } from "./drawings";
 
 /** Sets the documents of the home page while the site is built, with the same engine the editor uses. */
 
@@ -14,10 +15,12 @@ function print(source: string): string {
   );
 }
 
+const drawn = (html: string, drawing: string) => html.replace(/<div class="md-mermaid"([^>]*)>[\s\S]*?<\/div>/, (_all, attributes: string) => `<div class="md-mermaid" data-rendered="true"${attributes}>${drawing}</div>`);
+
 export async function printed() {
   await loadHighlighter();
   const languages = common.listLanguages().length;
-  return { languages, hero: print(heroText()), formula: print(formulaText()), wide: print(diagramText("LR")), tall: print(diagramText("TD")), code: print(codeText(languages)) };
+  return { languages, hero: print(heroText()), formula: print(formulaText()), wide: drawn(print(diagramText("LR")), wideDrawing), tall: drawn(print(diagramText("TD")), tallDrawing), code: print(codeText(languages)) };
 }
 
 export type Printed = Awaited<ReturnType<typeof printed>>;

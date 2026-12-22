@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 import { toast } from "@/kit";
+import { directionOf } from "@/lib/direction";
 import { applyEdit, continueOnEnter, type Edit, insertLink, toggleTaskAtLine, toggleWrap } from "@/lib/editor/commands";
 import { charAt, forgetFonts, look, type Look, type Typewriter, typewriter, wordNear } from "@/lib/live/measure";
 import { caretAt, lineUp, offsetNear, place, type Placed } from "@/lib/live/place";
@@ -195,7 +196,7 @@ export class Typesetter {
     }
     engine.keepDrawings(page);
     page.innerHTML = engine.sanitizeHtml(result.html);
-    page.dir = engine.directionOf(this.source);
+    page.dir = directionOf(this.source);
     const finished = engine.enhance(page, { images: null, imageMode: "object", mathOutput: "htmlAndMathml", look: "serif", dark: document.documentElement.classList.contains("dark"), interactive: true });
     this.layout();
     if (edited) {

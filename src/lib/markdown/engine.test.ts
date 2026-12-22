@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionOf, loadHighlighter, renderMarkdown, renderSlides, slugify } from "./engine";
+import { loadHighlighter, renderMarkdown, renderSlides, slugify } from "./engine";
 import { buildToc, findToc } from "./toc";
 
 const options = { math: true, mermaid: true };
@@ -83,14 +83,5 @@ describe("the table of contents", () => {
     const source = `Text\n\n${toc}\n\nmore`;
     const found = findToc(source);
     expect(found && source.slice(found.from, found.to)).toBe(toc);
-  });
-});
-
-describe("directionOf", () => {
-  it("follows most of the letters", () => {
-    expect(directionOf("مرحبا بكم في MarkdownPad")).toBe("rtl");
-    expect(directionOf("Hello, مرحبا and more")).toBe("ltr");
-    expect(directionOf("123")).toBe("ltr");
-    expect(directionOf("123", "rtl")).toBe("rtl");
   });
 });

@@ -1,5 +1,4 @@
-import type { Database, StoredImage } from "./db";
-import { newId } from "./db";
+import { type Library, newId, type StoredImage } from "./db";
 
 /** Markdown refers to locally stored images as `attachment:<id>`. */
 export const ATTACHMENT_SCHEME = "attachment:";
@@ -11,10 +10,13 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
  * them through object URLs, and exports inline them as data URLs.
  */
 export class ImageStore {
-  private objectUrls = new Map<string, string>();
-  private dataUrls = new Map<string, string>();
+  private readonly db: Library;
+  private readonly objectUrls = new Map<string, string>();
+  private readonly dataUrls = new Map<string, string>();
 
-  constructor(private db: Database) {}
+  constructor(db: Library) {
+    this.db = db;
+  }
 
   async add(blob: Blob, name: string, id: string = newId()): Promise<string> {
     const image: StoredImage = { id, name, type: blob.type || "image/png", blob, createdAt: Date.now() };
@@ -59,19 +61,16 @@ export class ImageStore {
   }
 
   /**
-   * Removes images that no document refers to any more. Images added in the last day are kept,
-   * so undoing a deletion shortly afterwards still finds its picture.
+   * Removes images that no document and no earlier version refers to any more. Images added in the
+   * last day are kept, so undoing a deletion shortly afterwards still finds its picture.
    */
-  async collectGarbage(contents: string[]): Promise<void> {
+  async collectGarbage(contents: readonly string[]): Promise<void> {
     const used = new Set<string>();
     for (const content of contents) {
       for (const match of content.matchAll(ATTACHMENT_RE)) used.add(match[1]);
     }
-    // A pristine walkthrough can switch to another local illustration at any time.
-    const hasNotebook = [...used].some((id) => /^sample-notebook(?:-[a-z]{2})?$/.test(id));
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     for (const image of await this.db.all<StoredImage>("images")) {
-      if (hasNotebook && /^sample-notebook(?:-[a-z]{2})?$/.test(image.id)) continue;
       if (!used.has(image.id) && image.createdAt < cutoff) await this.db.delete("images", image.id);
     }
   }

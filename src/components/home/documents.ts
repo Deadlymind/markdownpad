@@ -1,4 +1,5 @@
 import { plural, t } from "@/i18n";
+import { label } from "@/lib/markdown/diagram";
 
 /** The documents on the home page, in the visitor's language. They are ordinary Markdown. */
 
@@ -30,9 +31,6 @@ export const formulaText = (): string =>
     "",
     t("It took eighty-four years to solve this sum. Typing it takes one line."),
   ].join("\n");
-
-/** A label for Mermaid, which reads quotation marks as the end of it. */
-const label = (text: string) => `"${text.replaceAll('"', "”")}"`;
 
 /** From left to right where there is room, from top to bottom on a phone. */
 export const diagramText = (direction: "LR" | "TD"): string =>
