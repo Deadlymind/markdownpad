@@ -52,6 +52,25 @@ const element = (name: string, className: string, style = "") => {
   return made;
 };
 
+/** Letters that join their neighbours, and pictures, are not taken apart. */
+const APART = /^[\u0020-\u024f\u0370-\u04ff\u2010-\u2027]+$/;
+
+/**
+ * A typewriter never strikes twice the same. Every letter has its own way of sitting a little too
+ * high or too low, because its type is soldered on like that, and now and then the ribbon is dry.
+ */
+function strikes(text: string, at: number): (Node | string)[] {
+  if (!APART.test(text)) return [text];
+  return [...text].map((letter, index) => {
+    if (letter === " ") return letter;
+    const type = Math.imul(letter.charCodeAt(0), 2654435761) >>> 28;
+    const dry = (Math.imul(at + index + 7, 1597334677) ^ Math.imul(letter.charCodeAt(0), 3812015801)) >>> 29 === 0;
+    const strike = element("i", `strike t${type % 8}${dry ? " dry" : ""}`);
+    strike.textContent = letter;
+    return strike;
+  });
+}
+
 export class Typesetter {
   private source: string;
   private seen: Look | null = null;
@@ -88,10 +107,11 @@ export class Typesetter {
     });
     const observer = new ResizeObserver(() => this.later());
     this.undo.push(() => observer.disconnect());
+    const undrawn = () => page.querySelector(".md-mermaid:not([data-rendered])") !== null;
     const sight = new IntersectionObserver(
       (entries) => {
         this.near = entries.some((entry) => entry.isIntersecting);
-        if (!this.near || !this.waiting) return;
+        if (!this.near || !(this.waiting || undrawn())) return;
         this.waiting = false;
         void this.draw(false);
       },
@@ -100,8 +120,18 @@ export class Typesetter {
     sight.observe(stage);
     this.undo.push(() => sight.disconnect());
 
-    const family = getComputedStyle(this.parts.typed).fontFamily;
-    const ready = Promise.all([document.fonts.load(`400 20px ${family}`), document.fonts.ready]);
+    // A drawing has the colours of the theme it was made in.
+    const theme = new MutationObserver(() => {
+      if (!page.querySelector(".md-mermaid svg[id^=md-mermaid]")) return;
+      if (this.near) void this.draw(false);
+      else this.waiting = true;
+    });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    this.undo.push(() => theme.disconnect());
+
+    // The names after the first are stand-ins, and one that is not on this device counts as an error.
+    const [family] = getComputedStyle(this.parts.typed).fontFamily.split(",");
+    const ready = Promise.all([document.fonts.load(`400 20px ${family}`), document.fonts.ready]).catch(() => undefined);
     // A typeface that does not arrive must not keep the page waiting.
     const patience = new Promise((resolve) => setTimeout(resolve, 2500));
     void Promise.race([ready, patience]).then(() => {
@@ -233,11 +263,11 @@ export class Typesetter {
         const from = Math.max(item.from, starts[item.line] + piece.from);
         const to = Math.min(item.to, starts[item.line] + piece.to);
         if (from >= to) continue;
-        const text = source.slice(from, to);
-        if (piece.kind === "text" || piece.kind === "code") span.append(text);
+        const text = strikes(source.slice(from, to), from - starts[item.line]);
+        if (piece.kind === "text" || piece.kind === "code") span.append(...text);
         else {
           const sign = element("b", piece.kind === "sign" ? "sign" : "aside");
-          sign.textContent = text;
+          sign.append(...text);
           span.append(sign);
         }
       }

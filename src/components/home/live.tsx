@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import { deriveTitle } from "@/lib/title";
 import { useLocale } from "@/use-locale";
 import { useLine } from "./room";
 import { Typesetter } from "./typesetter";
@@ -12,6 +13,9 @@ type Props = {
   html: string;
   /** The name of the text box. */
   label: string;
+  /** The page number, and the title that runs along the top of every page. */
+  folio: number;
+  running?: string;
   className?: string;
   /** The line waits for this document before it comes in. */
   leads?: boolean;
@@ -22,7 +26,7 @@ type Props = {
 };
 
 /** A document you can write in on both sides of the line. */
-export function Live({ source, html, label, className = "", leads = false, round = 0, onChange, children }: Props) {
+export function Live({ source, html, label, folio, running, className = "", leads = false, round = 0, onChange, children }: Props) {
   const line = useLine();
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -93,6 +97,10 @@ export function Live({ source, html, label, className = "", leads = false, round
         if (pointer.current !== "mouse") setter.current?.press(event);
       }}
     >
+      <p className="live-head" aria-hidden="true" data-user-content="">
+        <em>{running ?? deriveTitle(source)}</em>
+        <span>{folio}</span>
+      </p>
       <div ref={page} className="live-page md-body md-theme-serif" dangerouslySetInnerHTML={{ __html: html }} />
       <div ref={marks} className="live-marks" aria-hidden="true" />
       <div ref={typed} className="live-typed" aria-hidden="true" translate="no" />

@@ -36,7 +36,6 @@ export const begin: Carry = { fence: "", maths: false, aside: "", table: false, 
 export const sameCarry = (a: Carry, b: Carry): boolean => a.fence === b.fence && a.maths === b.maths && a.aside === b.aside && a.table === b.table && a.text === b.text;
 
 const kinds: readonly Kind[] = ["text", "sign", "address", "code", "aside"];
-const TEXT = 0;
 const SIGN = 1;
 const ADDRESS = 2;
 const CODE = 3;

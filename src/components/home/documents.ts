@@ -16,8 +16,7 @@ export const heroText = (): string =>
     `| ${t("Two stars")} | ${t("around a word")} | **${t("bold type")}** |`,
     `| ${t("Pipes")} | ${t("between the cells")} | ${t("this table")} |`,
     "",
-    `- [x] ${t("Free, with no account")}`,
-    `- [x] ${t("Saved on this device and nowhere else")}`,
+    `- [x] ${t("Free, without an account, and saved only on this device")}`,
     `- [ ] ${t("Your turn: click here and write")}`,
   ].join("\n");
 

@@ -1,17 +1,22 @@
 "use client";
 
+import { Menu as MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/app/language";
+import { t } from "@/i18n";
 import { LoadoutButton } from "@/kit";
 import { pages } from "@/lib/site";
+import { useLocale } from "@/use-locale";
+import { Menu, MenuLink } from "../ui/menu";
 import { Mark } from "./mark";
 import { ThemeButton } from "./theme-button";
 
 export function Header() {
+  useLocale();
   const path = usePathname();
   return (
-    <header className="site-header" data-over={path === "/" ? "" : undefined}>
+    <header className="site-header">
       <Link href="/" className="brand" aria-label="MarkdownPad home">
         <Mark />
         <span translate="no">MarkdownPad</span>
@@ -24,6 +29,13 @@ export function Header() {
         ))}
       </nav>
       <div className="site-tools">
+        <Menu label={t("Menu")} tip={t("Menu")} className="icon site-pages" align="end" face={<MenuIcon size={21} aria-hidden="true" />}>
+          {pages.map(({ href, title }) => (
+            <MenuLink key={href} href={href} current={path === href}>
+              {title}
+            </MenuLink>
+          ))}
+        </Menu>
         <LanguageMenu />
         <ThemeButton />
         <LoadoutButton className="icon" />

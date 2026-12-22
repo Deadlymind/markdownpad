@@ -22,7 +22,10 @@ export function useLine(): Line {
 
 type Pull = { id: number; x: number; y: number; from: number; pulling: boolean };
 
-export function Room({ label, left, right, children }: { label: string; left: string; right: string; children: ReactNode }) {
+/** Where the line comes to rest: enough of the source to read it, and a little more of the page. */
+const REST = 45;
+
+export function Room({ label, children }: { label: string; children: ReactNode }) {
   const room = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [pace, setPace] = useState<"" | "sweep" | "ease">("");
@@ -46,9 +49,9 @@ export function Room({ label, left, right, children }: { label: string; left: st
       ready: () => {
         if (begun.current) return;
         begun.current = true;
-        now.current = 50;
+        now.current = REST;
         setPace("sweep");
-        setAt(50);
+        setAt(REST);
       },
     };
   }, []);
@@ -124,16 +127,12 @@ export function Room({ label, left, right, children }: { label: string; left: st
       >
         {children}
         <div className="cut" onPointerDown={grab} aria-hidden="true" />
-        <div className="grip" role="slider" tabIndex={0} aria-label={label} aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at)} onPointerDown={grab} onKeyDown={press}>
-          <span className="grip-side" aria-hidden="true">
-            {left}
-          </span>
-          <svg className="grip-mark" viewBox="0 0 28 20" width="28" height="20" aria-hidden="true">
-            <path d="M9 4 3 10l6 6M19 4l6 6-6 6" />
-          </svg>
-          <span className="grip-side" aria-hidden="true">
-            {right}
-          </span>
+        <div className="rail">
+          <div className="grip" role="slider" tabIndex={0} aria-label={label} aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at)} onPointerDown={grab} onKeyDown={press}>
+            <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true">
+              <path d="M9 4 3 10l6 6M19 4l6 6-6 6" />
+            </svg>
+          </div>
         </div>
       </div>
     </LineContext>

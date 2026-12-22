@@ -1,7 +1,9 @@
 /*
- * From typewriter to book. Two materials run through every page: the ground, where text is typed
- * in Courier Prime, and the paper, where it is printed in Literata. The words on the controls are
- * Hanken Grotesk. Blue is the colour of the editor's pencil; red is for errors only.
+ * From typewriter to book. Two materials run through every page: the plate, a deep blue on which
+ * text is typed in Courier Prime, and the paper, on which it is printed in Literata. Signs are
+ * written in non-photo blue, the pencil of editors: the camera does not see it, and neither does
+ * the reader of the finished page. In the editor, where people stay for hours, the typed side is
+ * the pale ground instead. The words on the controls are Hanken Grotesk. Red is for errors only.
  */
 :root {
   --ground: #e6f3f8;
@@ -16,6 +18,9 @@
   --wash: #cfe8f2;
   --chosen: rgb(0 114 156 / 0.2);
   --red: #c2332b;
+  --plate: #005f86;
+  --on-plate: #ffffff;
+  --plate-soft: #d5f0f9;
   --night: #16242b;
   --on-night: #e4eff3;
   --on-night-soft: #a9bec8;
@@ -43,13 +48,13 @@
   --ink: #e4eff3;
   --soft: #a2b8c2;
   --hair: #2f4955;
-  --pencil: #2c5a6c;
   --accent: #6cc7e6;
   --accent-ink: #9edcf1;
   --on-accent: #0b2029;
   --wash: #1f3a46;
   --chosen: rgb(108 199 230 / 0.26);
   --red: #ff8a80;
+  --plate: #00506f;
   --night: #091216;
   --veil: rgb(3 9 12 / 0.62);
   color-scheme: dark;
@@ -260,6 +265,7 @@ html:not(.dark) .when-dark {
   font: 400 15.5px/1.35 var(--sans);
 }
 .menu-item {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -274,6 +280,9 @@ html:not(.dark) .when-dark {
 }
 .menu-item:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+.menu-item[aria-current="page"] {
+  font-weight: 600;
 }
 .menu-item > svg {
   flex: none;
@@ -388,11 +397,11 @@ html:not(.dark) .when-dark {
   gap: clamp(14px, 3vw, 40px);
   min-height: 68px;
   padding: 8px clamp(16px, 3vw, 40px);
+  background: var(--plate);
+  color: var(--on-plate);
 }
-.site-header[data-over] {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
+.site-header :focus-visible {
+  outline-color: var(--on-plate);
 }
 .brand {
   display: inline-flex;
@@ -420,6 +429,9 @@ html:not(.dark) .when-dark {
 .site-header nav a:is(:hover, [aria-current="page"]) {
   border-color: currentColor;
 }
+.site-pages {
+  display: none;
+}
 .site-tools {
   display: flex;
   align-items: center;
@@ -431,8 +443,9 @@ html:not(.dark) .when-dark {
   border-radius: 2px;
   font: 600 14px/1 var(--sans);
 }
-.site-tools .ld-lang:hover {
-  background: var(--wash);
+.site-header :is(.ld-lang, .icon):hover,
+.site-header .icon[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.16);
 }
 @media (max-width: 640px) {
   .site-header {
@@ -445,6 +458,9 @@ html:not(.dark) .when-dark {
   }
   .site-tools {
     margin-inline-start: auto;
+  }
+  .site-pages {
+    display: inline-grid;
   }
 }
 
@@ -492,10 +508,10 @@ html:not(.dark) .when-dark {
 .folio {
   --cut: 36%;
   padding-bottom: clamp(56px, 9vw, 120px);
-  background: linear-gradient(to right, var(--ground) var(--cut), var(--accent) var(--cut), var(--accent) calc(var(--cut) + 2px), var(--paper) 0);
+  background: linear-gradient(to right, var(--plate) var(--cut), var(--paper) 0);
 }
 html[dir="rtl"] .folio {
-  background: linear-gradient(to left, var(--ground) var(--cut), var(--accent) var(--cut), var(--accent) calc(var(--cut) + 2px), var(--paper) 0);
+  background: linear-gradient(to left, var(--plate) var(--cut), var(--paper) 0);
 }
 .folio-row {
   display: grid;
@@ -524,23 +540,25 @@ html[dir="rtl"] .folio {
   color: var(--soft);
 }
 .folio-typed {
+  color: var(--on-plate);
   font: 400 clamp(1.5rem, 2.9vw, 2.7rem) / 1.15 var(--typed);
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 .folio-typed::before {
   content: "# ";
-  color: var(--accent);
+  color: var(--pencil);
 }
 .folio-row h2 {
   padding-block: 0.1em;
+  color: var(--on-plate);
   font: 400 clamp(1.05rem, 1.45vw, 1.3rem) / 1.36 var(--typed);
   letter-spacing: -0.02em;
   text-wrap: pretty;
 }
 .folio-row h2::before {
   content: "## ";
-  color: var(--accent);
+  color: var(--pencil);
 }
 .folio-text {
   padding-block: 0 clamp(28px, 3.4vw, 52px);
@@ -582,8 +600,7 @@ html[dir="rtl"] .folio {
   }
   .folio-row > :first-child {
     padding-block: 13px 11px;
-    background: var(--ground);
-    border-bottom: 2px solid var(--accent);
+    background: var(--plate);
   }
   .folio-text {
     padding-block: 16px 34px;

@@ -1,7 +1,8 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
+import Link from "next/link";
+import { type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
   /** Anything but plain choices, such as a slider: then it is a panel, not a menu. */
   panel?: boolean;
   menuClass?: string;
-  children: (close: () => void) => ReactNode;
+  children: ReactNode;
 } & Pick<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "id">;
 
 const GAP = 6;
@@ -29,7 +30,6 @@ export function Menu({ face, label, className = "", align = "start", above = fal
   const button = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const close = useCallback(() => sheet.current?.hidePopover(), []);
 
   const place = () => {
     const box = button.current?.getBoundingClientRect();
@@ -56,7 +56,7 @@ export function Menu({ face, label, className = "", align = "start", above = fal
     if (to >= 0) {
       event.preventDefault();
       items[to]?.focus();
-    } else if (event.key === "Tab" && !panel) close();
+    } else if (event.key === "Tab" && !panel) sheet.current?.hidePopover();
     else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const letter = event.key.toLocaleLowerCase();
       const found = [...items.slice(at + 1), ...items.slice(0, at + 1)].find((item) => item.textContent?.trim().toLocaleLowerCase().startsWith(letter));
@@ -89,7 +89,7 @@ export function Menu({ face, label, className = "", align = "start", above = fal
         }}
         onKeyDown={steer}
       >
-        {open ? children(close) : null}
+        {open ? children : null}
       </div>
     </>
   );
@@ -107,12 +107,14 @@ type ItemProps = {
   /** Why it cannot be used now. Shown instead of the note. */
   blocked?: string;
   tone?: "bad";
+  /** Leaves the menu open, for things that are switched rather than done. */
+  stay?: boolean;
   onPick: () => void;
   children: ReactNode;
   user?: boolean;
 };
 
-export function MenuItem({ icon, note, keys, checked, radio = false, blocked, tone, onPick, children, user = false }: ItemProps) {
+export function MenuItem({ icon, note, keys, checked, radio = false, blocked, tone, stay = false, onPick, children, user = false }: ItemProps) {
   return (
     <button
       type="button"
@@ -122,8 +124,11 @@ export function MenuItem({ icon, note, keys, checked, radio = false, blocked, to
       className="menu-item"
       data-tone={tone}
       tabIndex={-1}
-      onClick={() => {
-        if (!blocked) onPick();
+      onClick={(event) => {
+        if (blocked) return;
+        // Closed first, so that whatever happens next can take the focus.
+        if (!stay) event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+        onPick();
       }}
     >
       {checked === undefined ? icon : <span className="menu-check">{checked ? <Check size={18} aria-hidden="true" /> : null}</span>}
@@ -133,6 +138,15 @@ export function MenuItem({ icon, note, keys, checked, radio = false, blocked, to
       </span>
       {keys ? <kbd>{keys}</kbd> : null}
     </button>
+  );
+}
+
+export function MenuLink({ href, icon, current, children }: { href: string; icon?: ReactNode; current?: boolean; children: ReactNode }) {
+  return (
+    <Link href={href} role="menuitem" className="menu-item" tabIndex={-1} aria-current={current ? "page" : undefined} onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}>
+      {icon}
+      <span className="menu-words">{children}</span>
+    </Link>
   );
 }
 

@@ -11,12 +11,12 @@ test.describe("the line on the home page", () => {
     await page.setViewportSize(sizes.desktop);
     await page.goto("/");
     const slider = page.locator(line);
-    await expect(slider).toHaveAttribute("aria-valuenow", "50");
+    await expect(slider).toHaveAttribute("aria-valuenow", "45");
     await settle(page, 1200);
 
     await slider.focus();
     await page.keyboard.press("Shift+ArrowRight");
-    await expect(slider).toHaveAttribute("aria-valuenow", "60");
+    await expect(slider).toHaveAttribute("aria-valuenow", "55");
     await page.keyboard.press("Home");
     await expect(slider).toHaveAttribute("aria-valuenow", "0");
     await page.keyboard.press("End");
@@ -40,7 +40,7 @@ test.describe("the line on the home page", () => {
     const problems = watch(page);
     await page.setViewportSize(sizes.desktop);
     await page.goto("/");
-    await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "50");
+    await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "45");
     await settle(page, 1200);
     const hero = page.locator(".hero");
     await hero.locator(".live-page li").last().click({ position: { x: 380, y: 12 } });
@@ -51,7 +51,7 @@ test.describe("the line on the home page", () => {
     await expect(hero.locator(".live-page li").last()).toHaveText("Your turn: click here and write, like this");
     await page.keyboard.press("Enter");
     await page.keyboard.type("One more for the list");
-    await expect(hero.locator(".live-page li")).toHaveCount(4);
+    await expect(hero.locator(".live-page li")).toHaveCount(3);
     await page.waitForTimeout(200);
     await shoot(page, "markdownpad-home-writing");
     await page.keyboard.press("Shift+ArrowUp");
@@ -67,7 +67,7 @@ test.describe("the line on the home page", () => {
     for (const [size, name] of [["desktop", "wide"], ["phone", "tall"]] as const) {
       await page.setViewportSize(sizes[size]);
       await page.goto("/");
-      await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "50");
+      await expect(page.locator(line)).toHaveAttribute("aria-valuenow", "45");
       const diagram = page.locator(`.diagram.${name}`);
       await diagram.scrollIntoViewIfNeeded();
       const box = diagram.getByRole("textbox");

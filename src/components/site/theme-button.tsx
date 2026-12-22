@@ -23,21 +23,11 @@ export function ThemeButton() {
         </>
       }
     >
-      {(close) =>
-        (["light", "dark", "system"] as const).map((one) => (
-          <MenuItem
-            key={one}
-            radio
-            checked={(theme ?? "system") === one}
-            onPick={() => {
-              setTheme(one);
-              close();
-            }}
-          >
-            {names[one]}
-          </MenuItem>
-        ))
-      }
+      {(["light", "dark", "system"] as const).map((one) => (
+        <MenuItem key={one} radio checked={(theme ?? "system") === one} onPick={() => setTheme(one)}>
+          {names[one]}
+        </MenuItem>
+      ))}
     </Menu>
   );
 }
