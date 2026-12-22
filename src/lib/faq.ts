@@ -8,6 +8,10 @@ export const faqs: { q: string; a: string }[] = [
     a: "In your own browser, on your own device. Documents are saved automatically to the browser's built-in storage (IndexedDB) as you type. Nothing is sent to a server, so there is nothing to sign in to. The other side of that is that documents do not sync between devices or browsers, and clearing your browser's site data removes them. Export anything you want to keep elsewhere.",
   },
   {
+    q: "How do I move my documents to another browser?",
+    a: "Open Documents and choose Download all documents. You get one ZIP file with every document as Markdown, in its folder and with its pictures inside. Open that file in MarkdownPad in the other browser, and all of them are there again. The same file, saved now and then, is also your backup. Earlier versions stay in the browser they were made in.",
+  },
+  {
     q: "Can I get an earlier version back?",
     a: "Yes. While you write, the editor keeps earlier versions of each document on this device: every few minutes at first, then one for each hour and later one for each day. Open Versions to compare one with the text as it is now, word by word, and restore it. Ctrl+S keeps a version at once, and one you have given a name is never thinned out.",
   },

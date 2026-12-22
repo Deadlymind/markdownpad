@@ -4,6 +4,10 @@ import { type Library, newId, type StoredImage } from "./db";
 export const ATTACHMENT_SCHEME = "attachment:";
 const ATTACHMENT_RE = /attachment:([a-z0-9-]+)/gi;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The stored images a text refers to. */
+export const picturesIn = (text: string): string[] => [...text.matchAll(ATTACHMENT_RE)].map(([, id]) => id);
 
 /**
  * Images pasted or dropped into a document. The blobs live in IndexedDB; the preview shows
@@ -64,13 +68,13 @@ export class ImageStore {
    * Removes images that no document and no earlier version refers to any more. Images added in the
    * last day are kept, so undoing a deletion shortly afterwards still finds its picture.
    */
-  async collectGarbage(contents: readonly string[]): Promise<void> {
-    const used = new Set<string>();
-    for (const content of contents) {
-      for (const match of content.matchAll(ATTACHMENT_RE)) used.add(match[1]);
-    }
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  async collectGarbage(contents: readonly string[], earlier: () => Promise<readonly string[]>): Promise<void> {
+    const shown = new Set(contents.flatMap(picturesIn));
     const images = await this.db.all<StoredImage>("images");
-    await this.db.delete("images", ...images.filter(({ id, createdAt }) => !used.has(id) && createdAt < cutoff).map(({ id }) => id));
+    const loose = images.filter(({ id, createdAt }) => !shown.has(id) && createdAt < Date.now() - DAY);
+    if (loose.length === 0) return;
+    // All versions of all documents are a lot to read, so they are read only when a picture depends on them.
+    const before = new Set((await earlier()).flatMap(picturesIn));
+    await this.db.delete("images", ...loose.filter(({ id }) => !before.has(id)).map(({ id }) => id));
   }
 }

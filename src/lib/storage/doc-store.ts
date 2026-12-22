@@ -32,6 +32,9 @@ const sorted = (docs: readonly Doc[]): Doc[] => [...docs].sort((a, b) => b.updat
 /** Earlier versions of the app did not mark their built-in document. It counts only as long as nobody has touched it. */
 const isOldSample = (doc: Doc): boolean => doc.sample === undefined && doc.autoTitle && doc.createdAt === doc.updatedAt && doc.content.startsWith("# Welcome to MarkdownPad\n");
 
+/** Whether someone has written in it, so that it would be missed. */
+export const isOwn = ({ sample, content }: Doc): boolean => !sample && content.trim() !== "";
+
 /**
  * All documents, held in memory and written through to IndexedDB. React reads it with
  * `useSyncExternalStore`, so the store itself has no React in it.
@@ -109,7 +112,7 @@ export class DocStore {
 
   /** Asks before the page goes while it holds a text that is kept nowhere else. */
   private readonly ask = (event: BeforeUnloadEvent): void => {
-    if (this.state.docs.some(({ sample, content }) => !sample && content.trim() !== "")) event.preventDefault();
+    if (this.state.docs.some(isOwn)) event.preventDefault();
   };
   private guard(on: boolean): void {
     // Only while it is needed. A page that listens for this is not kept for the way back.
@@ -236,12 +239,14 @@ export class DocStore {
     this.schedule(id);
   }
 
-  create(init: { title?: string; content?: string; folder?: string } = {}): Doc {
+  /** Makes a document and opens it. One that comes from a file can be older than this moment, but not younger. */
+  create(init: { title?: string; content?: string; folder?: string; at?: number } = {}, activate = true): Doc {
     const now = Date.now();
+    const at = Math.min(init.at ?? now, now);
     const content = init.content ?? "";
-    const doc: Doc = { id: newId(), title: init.title ?? deriveTitle(content), autoTitle: init.title === undefined, sample: false, content, createdAt: now, updatedAt: now };
+    const doc: Doc = { id: newId(), title: init.title ?? deriveTitle(content), autoTitle: init.title === undefined, sample: false, content, createdAt: at, updatedAt: at };
     if (init.folder) doc.folder = init.folder;
-    this.insert(doc, true);
+    this.insert(doc, activate);
     return doc;
   }
 

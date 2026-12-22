@@ -1,4 +1,5 @@
 // What the editor can do beyond typing: blocks, tables, versions, slides, folders, pictures.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { after, barriers, crowded, drawer, edges, openEditor, printed, select, take, typed } from "./desk";
@@ -632,6 +633,62 @@ test("stays quick in a document as long as a book", async ({ page }) => {
   writeFileSync("e2e/.shots/markdownpad-speed.txt", `${book.length} characters, ${words.length} keys, ${waits.length} of them slower than 16 ms\nmiddle ${middle} ms, longest ${longest} ms\n`);
   expect(middle).toBeLessThan(250);
   expect(longest).toBeLessThan(2000);
+});
+
+test("packs every document into one file, and opens it again where nothing is left", async ({ page }) => {
+  const problems = watch(page);
+  const text = await openEditor(page);
+  const files = page.locator('input[type="file"]').first();
+  await text.fill("# Album\n\n");
+  await page.keyboard.press("Control+End");
+  await files.setInputFiles(png(480, 220, undefined, "Morning walk.png"));
+  await expect(text).toHaveValue(/attachment:[a-z0-9-]+\)$/);
+  const album = await text.inputValue();
+  const list = await drawer(page, "Documents");
+  for (const count of [2, 3, 4]) {
+    await list.getByRole("button", { name: "New document" }).click();
+    await page.getByRole("menuitem", { name: "Recipe", exact: true }).click();
+    await expect(list.locator(".doc")).toHaveCount(count);
+  }
+  await list.getByRole("button", { name: "Actions for Pancakes for two" }).first().click();
+  await page.getByRole("menuitem", { name: "Move to a folder" }).click();
+  await page.getByRole("dialog", { name: "Move to a folder" }).getByRole("textbox").fill("Kitchen/Sunday");
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("button", { name: /^Kitchen\/Sunday/ })).toBeVisible();
+
+  const [file] = await Promise.all([page.waitForEvent("download"), list.getByRole("button", { name: /^Download all documents/ }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^MarkdownPad \d{4}-\d\d-\d\d\.zip$/);
+  // Another program finds nothing wrong with it.
+  const kept = await file.path();
+  execFileSync("unzip", ["-tq", kept]);
+  expect(execFileSync("unzip", ["-Z1", kept], { encoding: "utf8" }).trim().split("\n").sort()).toEqual(["Album.md", "Kitchen/Sunday/Pancakes for two.md", "Pancakes for two 2.md", "Pancakes for two.md"]);
+  const archive = { name: file.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(kept) };
+
+  // Where everything still is, nothing is made twice.
+  await files.setInputFiles(archive);
+  await expect(page.getByText("4 documents were here already")).toBeVisible();
+  await expect(list.locator(".doc")).toHaveCount(4);
+
+  await page.goto("/privacy/");
+  await settle(page);
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await page.getByRole("dialog", { name: "Clear all saved work?" }).getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("All saved work is gone from this browser.")).toBeVisible();
+  await openEditor(page);
+  await drawer(page, "Documents");
+  await expect(list.locator(".doc")).toHaveCount(1);
+  await files.setInputFiles(archive);
+  await expect(page.getByText("4 files opened")).toBeVisible();
+  await expect(list.locator(".doc")).toHaveCount(5);
+  await expect(list.getByRole("button", { name: /^Kitchen\/Sunday/ })).toBeVisible();
+  await list.getByRole("button", { name: /^Album/ }).click();
+  await expect(typed(page)).toHaveValue(`${album}\n`);
+  await expect.poll(() => printed(page).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
+  await shoot(page, "markdownpad-archive");
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(list.locator(".doc")).toHaveCount(1);
+  await expect(typed(page)).toHaveValue(/^# Minutes of the punctuation committee/);
+  expect(problems).toEqual([]);
 });
 
 test("clears everything it has kept, after asking", async ({ page }) => {

@@ -21,13 +21,6 @@ export type ExportOptions = {
   here?: boolean;
 };
 
-/** `[label]: attachment:id` */
-const DEFINITION_RE = /^([ ]{0,3}\[[^\]\n]+\]:[ \t]*)<?attachment:([a-z0-9-]+)>?/gim;
-/** `<img src="attachment:id">`, written by hand to give a picture a size. */
-const HTML_SRC_RE = /(<img\b[^>]*?\ssrc\s*=\s*["']?)attachment:([a-z0-9-]+)/gi;
-/** An image data URL used as the source of an inline image or in a reference definition. */
-const EMBEDDED_RE = /(!\[[^\]\n]*\]\([ \t]*<?|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*<?)(data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+)/gim;
-
 // data-rendered stays: the stylesheet greys out and shrinks any formula without it.
 const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
 
@@ -102,54 +95,6 @@ export async function slidesHtml(title: string, source: string, options: ExportO
   const all = slides.map(({ html }) => html).join("\n");
   const fonts = (await Promise.all([carriedFonts(all, options.theme), carriedFormulas(all)])).join("\n");
   return deckHtml({ title, fonts, theme: options.theme, language: locale(), direction: directionOf(source), slides: slides.map((slide) => ({ ...slide, html: withRealNames(slide.html) })) });
-}
-
-/**
- * Markdown for download. Locally stored images become reference-style links with the image data
- * collected at the end of the file, which keeps the text readable and the file self-contained.
- */
-export async function exportMarkdown(source: string, images: ImageStore): Promise<string> {
-  const ids = new Set<string>();
-  const body = source.replace(/(!\[[^\]]*\])\(\s*<?attachment:([a-z0-9-]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/gi, (_all, label: string, id: string) => {
-    ids.add(id);
-    return `${label}[image-${id}]`;
-  });
-  // Reference definitions that already point at a stored image get the data in place.
-  const defined = new Set<string>();
-  for (const match of body.matchAll(DEFINITION_RE)) defined.add(match[2]);
-  for (const match of body.matchAll(HTML_SRC_RE)) defined.add(match[2]);
-  if (ids.size === 0 && defined.size === 0) return source;
-  const urls = new Map<string, string>();
-  for (const id of new Set([...ids, ...defined])) {
-    const url = await images.dataUrl(id).catch(() => null);
-    if (url) urls.set(id, url);
-  }
-  const withData = body
-    .replace(DEFINITION_RE, (all, label: string, id: string) => (urls.has(id) ? `${label}${urls.get(id)}` : all))
-    .replace(HTML_SRC_RE, (all, lead: string, id: string) => (urls.has(id) ? `${lead}${urls.get(id)}` : all));
-  const definitions = [...ids].filter((id) => urls.has(id)).map((id) => `[image-${id}]: ${urls.get(id)}`);
-  return definitions.length > 0 ? `${withData.replace(/\s+$/, "")}\n\n${definitions.join("\n")}\n` : withData;
-}
-
-/**
- * The reverse of `exportMarkdown`: pictures embedded in an opened file as data URLs are moved
- * into the image store, so the source stays readable instead of filling with base64.
- */
-export async function importMarkdown(source: string, images: ImageStore): Promise<string> {
-  const found = [...source.matchAll(EMBEDDED_RE)];
-  if (found.length === 0) return source;
-  const ids = new Map<string, string>();
-  for (const match of found) {
-    const url = match[2];
-    if (ids.has(url)) continue;
-    try {
-      const blob = await (await fetch(url)).blob();
-      ids.set(url, await images.add(blob, "image"));
-    } catch {
-      // Leave anything that cannot be decoded exactly as it was.
-    }
-  }
-  return source.replace(EMBEDDED_RE, (all, lead: string, url: string) => (ids.has(url) ? `${lead}attachment:${ids.get(url)}` : all));
 }
 
 /**

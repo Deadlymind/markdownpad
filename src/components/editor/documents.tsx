@@ -1,19 +1,19 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Copy, Download, Ellipsis, FileUp, FolderInput, FolderMinus, Pencil, Plus, Search, SquarePen, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Download, Ellipsis, FileUp, FolderDown, FolderInput, FolderMinus, Pencil, Plus, Search, SquarePen, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/i18n";
 import { Cell } from "@/lib/cell";
 import { type Hit, searchDocs } from "@/lib/editor/search";
 import { formatCount } from "@/lib/markdown/stats";
-import type { Doc } from "@/lib/storage/doc-store";
+import { type Doc, isOwn } from "@/lib/storage/doc-store";
 import { templates } from "@/lib/templates";
 import { ago } from "@/lib/when";
 import { useLocale } from "@/use-locale";
 import { Menu, MenuItem, MenuLine, MenuTitle } from "../ui/menu";
 import { emptyFolder, foldersOf, moveDocument, newDocument, openDocument, removeDocument, renameDocument, renameFolder } from "./actions";
 import { desk, useCell, useDocs, withTyped } from "./desk";
-import { leave } from "./exports";
+import { leave, leaveAll, making } from "./exports";
 import { useNow } from "./use-now";
 
 /** Folders that are closed, for as long as the page is open. */
@@ -23,6 +23,7 @@ export function Documents() {
   useLocale();
   const { docs, activeId, persistent } = useDocs();
   const [query, setQuery] = useState("");
+  const busy = useCell(making) !== null;
   const folders = foldersOf(docs);
   const loose = docs.filter(({ folder }) => !folder);
   const hits = searchDocs(docs, query);
@@ -93,6 +94,17 @@ export function Documents() {
             <Folder key={folder} name={folder} docs={docs.filter((doc) => doc.folder === folder)} activeId={activeId} />
           ))}
           <p className="drawer-note">{persistent ? t("Saved in this browser only. Export anything you want to keep elsewhere.") : t("This browser is blocking storage, so documents will be lost when the tab closes. Export your work.")}</p>
+          {docs.some(isOwn) ? (
+            <div className="docs-end">
+              <button type="button" className="plate-button" disabled={busy} onClick={() => void leaveAll()}>
+                <FolderDown size={18} aria-hidden="true" />
+                <span>
+                  {t("Download all documents")}
+                  <small>{t("One ZIP file, which can be opened here again")}</small>
+                </span>
+              </button>
+            </div>
+          ) : null}
         </>
       )}
     </>

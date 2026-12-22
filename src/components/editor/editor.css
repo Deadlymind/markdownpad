@@ -433,6 +433,19 @@ html[dir="rtl"] .setting input[role="switch"]:checked::before {
   font: 500 15px/1.2 var(--sans);
   text-align: start;
 }
+.docs-end {
+  padding: 8px 11px 0;
+}
+.docs-end .plate-button {
+  width: 100%;
+  padding-block: 7px 8px;
+}
+.docs-end small {
+  display: block;
+  margin-top: 3px;
+  font: 400 13.5px/1.3 var(--sans);
+  color: var(--plate-soft);
+}
 .docs {
   list-style: none;
 }

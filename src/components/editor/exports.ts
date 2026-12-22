@@ -1,16 +1,18 @@
 import { fileName, save, toast } from "@/kit";
 import { Cell } from "@/lib/cell";
 import { copyRich, copyText } from "@/lib/clipboard";
-import { exportMarkdown, renderDocumentHtml, richText, slidesHtml, standaloneHtml, printHtml } from "@/lib/markdown/export";
+import { printHtml, renderDocumentHtml, richText, slidesHtml, standaloneHtml } from "@/lib/markdown/export";
+import { exportMarkdown } from "@/lib/markdown/pictures";
 import { settingsStore } from "@/lib/settings";
-import type { Doc } from "@/lib/storage/doc-store";
+import { type Doc, isOwn } from "@/lib/storage/doc-store";
+import type { Loose } from "@/lib/zip";
 import { desk } from "./desk";
 
 /** Every way a document can leave the editor. */
 export type Way = "markdown" | "html" | "slides" | "print" | "rich" | "source" | "plain";
 
 /** The one that is being made right now. */
-export const making = new Cell<Way | null>(null);
+export const making = new Cell<Way | "all" | null>(null);
 
 const options = () => {
   const { previewTheme, math, mermaid } = settingsStore.getSnapshot();
@@ -43,23 +45,47 @@ const ways: Record<Way, (doc: Doc) => Promise<void>> = {
 };
 
 /** What can be done when it goes wrong, for each kind of leaving. */
-const advice = (way: Way): string => {
+const advice = (way: Way | "all"): string => {
   if (way === "print") return "Printing failed";
   if (way === "rich" || way === "source" || way === "plain") return "The browser blocked access to the clipboard";
   return "Your text is still here. Try again, or export it as Markdown.";
 };
 
-export async function leave(way: Way, doc = desk.store.get(desk.store.getSnapshot().activeId)): Promise<void> {
-  if (!doc || making.get()) return;
+async function attempt(way: Way | "all", work: () => Promise<void>): Promise<void> {
+  if (making.get()) return;
   making.set(way);
   try {
-    await ways[way](doc);
+    await work();
   } catch {
     toast.error("That did not work", { description: advice(way) });
   } finally {
     making.set(null);
   }
 }
+
+export async function leave(way: Way, doc = desk.store.get(desk.store.getSnapshot().activeId)): Promise<void> {
+  if (doc) await attempt(way, () => ways[way](doc));
+}
+
+/** A title or a folder as a part of a path. */
+const plain = (name: string): string => fileName(name, "md").slice(0, -3);
+
+/** Every document in one file, each as Markdown with its pictures inside, in the folder it is in. */
+export const leaveAll = (): Promise<void> =>
+  attempt("all", async () => {
+    const { zip } = await import("@/lib/zip");
+    const taken = new Set<string>();
+    const files: Loose[] = [];
+    for (const { title, content, folder, updatedAt } of desk.store.getSnapshot().docs.filter(isOwn)) {
+      const path = [...(folder?.split("/").filter(Boolean) ?? []), title].map(plain).join("/");
+      let name = `${path}.md`;
+      for (let next = 2; taken.has(name.toLowerCase()); next++) name = `${path} ${next}.md`;
+      taken.add(name.toLowerCase());
+      files.push({ name, bytes: new TextEncoder().encode(await exportMarkdown(content, desk.store.images)), at: updatedAt });
+    }
+    // In Swedish, dates are written the way files are sorted.
+    save(zip(files), fileName(`MarkdownPad ${new Date().toLocaleDateString("sv")}`, "zip"));
+  });
 
 /** The text as a file, for another Loadout app. */
 export function asFile(): File[] {

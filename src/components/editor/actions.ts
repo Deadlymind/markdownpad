@@ -1,11 +1,11 @@
 import { t } from "@/i18n";
-import { isWriting, toast } from "@/kit";
+import { fileName, isWriting, toast } from "@/kit";
 import { blockOf } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, insertBlock } from "@/lib/editor/commands";
 import { takeText } from "@/lib/handover";
 import { renderMarkdown } from "@/lib/markdown/engine";
-import { importMarkdown } from "@/lib/markdown/export";
 import { htmlToMarkdown } from "@/lib/markdown/html-to-markdown";
+import { importMarkdown } from "@/lib/markdown/pictures";
 import { formatCount } from "@/lib/markdown/stats";
 import { buildToc, findToc } from "@/lib/markdown/toc";
 import { settingsStore } from "@/lib/settings";
@@ -13,6 +13,7 @@ import type { Doc } from "@/lib/storage/doc-store";
 import type { Version } from "@/lib/storage/history";
 import { MAX_IMAGE_BYTES } from "@/lib/storage/images";
 import { textOf } from "@/lib/text-file";
+import { deriveTitle } from "@/lib/title";
 import { closeDrawer, desk, setView, typedShows, withTyped } from "./desk";
 
 /** What can be done with documents, files and versions. The menus, the drawer and the keyboard all call these. */
@@ -204,33 +205,99 @@ export async function restoreVersion(version: Version): Promise<void> {
 // Files ---------------------------------------------------------------------------------------
 
 export const PICTURES = "image/*";
-export const TEXTS = ".md,.markdown,.mdown,.mkd,.mdx,.txt,.text,.log,.html,.htm,text/markdown,text/plain,text/html";
+export const TEXTS = ".md,.markdown,.mdown,.mkd,.mdx,.txt,.text,.log,.html,.htm,.zip,text/markdown,text/plain,text/html";
 const ENDING = /\.(?:md|markdown|mdown|mkd|mdx|txt|text|log|html?)$/i;
-const MAX_TEXT_BYTES = 5 * 1024 * 1024;
+/** In an archive: what a system has put there for itself. */
+const HIDDEN = /(?:^|\/)(?:\.|__MACOSX\/)/;
+/** With a longer text than this, every key would be slow. */
+const MAX_TEXT = 5 * 1024 * 1024;
+/** Pictures inside a file weigh far more than its text. They are taken out while it is read. */
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
-const isPage = (file: File) => /\.html?$/i.test(file.name) || file.type === "text/html";
+/** What a file says, as Markdown, with its pictures stored. Null when it is no text. */
+async function textIn(bytes: Uint8Array, name: string, type = ""): Promise<string | null> {
+  const raw = textOf(bytes);
+  if (raw === null) return null;
+  const page = /\.html?$/i.test(name) || type === "text/html";
+  return importMarkdown(page ? `${await htmlToMarkdown(raw)}\n` : raw, store.images);
+}
+
+/** A document is called like its file. When that is what the text calls itself, the title goes on following the text. */
+function titleFor(name: string, content: string): string | undefined {
+  const title = name.replace(ENDING, "");
+  return title && fileName(deriveTitle(content), "md") !== `${title}.md` ? title : undefined;
+}
+
+type Opened = { made: Doc[]; known: number };
+
+/** Opens every text in an archive. Its folders become folders here, and what is here already is not made twice. */
+async function openArchive(bytes: Uint8Array<ArrayBuffer>): Promise<Opened | null> {
+  const { contentsOf } = await import("@/lib/zip");
+  const texts = contentsOf(bytes).filter(({ name, size }) => ENDING.test(name) && !HIDDEN.test(name) && size <= MAX_FILE_BYTES);
+  if (texts.length === 0) return null;
+  const here = new Set(store.getSnapshot().docs.map(({ content }) => content.trimEnd()));
+  const opened: Opened = { made: [], known: 0 };
+  // Whatever is made last stands at the top of the list, so the first one comes last.
+  for (const { name, at, read } of texts.reverse()) {
+    const content = await read()
+      .then((inside) => textIn(inside, name))
+      .catch(() => null);
+    if (content === null || content.length > MAX_TEXT) toast.error(t("{name} could not be read", { name }), { id: "unread" });
+    else if (here.has(content.trimEnd())) opened.known++;
+    else {
+      const path = name.split("/");
+      const title = titleFor(path.pop() ?? "", content);
+      opened.made.push(store.create({ title, content, folder: path.join("/"), at }, false));
+    }
+  }
+  return opened;
+}
 
 async function openTexts(files: readonly File[]): Promise<void> {
-  let opened = 0;
+  const { activeId } = store.getSnapshot();
+  const made: Doc[] = [];
+  let known = 0;
+  let archives = 0;
   for (const file of files) {
-    if (file.size > MAX_TEXT_BYTES) {
-      toast.error(t("{name} is larger than 5 MB", { name: file.name }));
-      continue;
-    }
     try {
-      const raw = textOf(new Uint8Array(await file.arrayBuffer()));
-      if (raw === null) {
-        toast.error(t("{name} is not a text file", { name: file.name }), { description: "Markdown, plain text and web pages can be opened, and pictures go into the text." });
+      if (file.size > MAX_FILE_BYTES) throw new Error("More than can be read at once");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const archive = bytes[0] === 0x50 && bytes[1] === 0x4b ? await openArchive(bytes).catch(() => null) : null;
+      if (archive) {
+        archives++;
+        made.push(...archive.made);
+        known += archive.known;
         continue;
       }
-      const content = await importMarkdown(isPage(file) ? `${await htmlToMarkdown(raw)}\n` : raw, store.images);
-      newDocument({ title: file.name.replace(ENDING, "") || t("Untitled"), content });
-      opened++;
+      const content = await textIn(bytes, file.name, file.type);
+      if (content === null) toast.error(t("{name} is not a text file", { name: file.name }), { description: "Markdown, plain text and web pages can be opened, and pictures go into the text." });
+      else if (content.length > MAX_TEXT) toast.error(t("{name} is larger than 5 MB", { name: file.name }));
+      else made.push(store.create({ title: titleFor(file.name, content), content }));
     } catch {
       toast.error(t("{name} could not be read", { name: file.name }));
     }
   }
-  if (opened > 0) toast.success(opened === 1 ? "File opened" : formatCount(opened, "{count} file opened", "{count} files opened"), { id: "opened" });
+  const already = known > 0 ? formatCount(known, "{count} document was here already", "{count} documents were here already") : undefined;
+  const last = made.at(-1);
+  if (!last) {
+    if (already) toast.success(already, { id: "opened" });
+    return;
+  }
+  store.setActive(last.id);
+  toWriting();
+  const undo = () => {
+    for (const { id } of made) {
+      store.remove(id);
+      void history.forget(id).catch(() => undefined);
+    }
+    if (activeId && store.get(activeId)) store.setActive(activeId);
+  };
+  toast.success(made.length === 1 ? "File opened" : formatCount(made.length, "{count} file opened", "{count} files opened"), {
+    id: "opened",
+    description: already,
+    // An archive can hold far more than anyone expected.
+    ...(archives > 0 ? { action: { label: "Undo", onClick: undo }, duration: 15_000 } : {}),
+  });
 }
 
 export async function embedPictures(files: readonly File[]): Promise<void> {
@@ -280,7 +347,6 @@ export async function arrive(): Promise<void> {
     address.searchParams.delete("sample");
     window.history.replaceState(window.history.state, "", address);
   }
-  // Pictures that nothing refers to any more. Only when the earlier versions could be asked, too.
-  const texts = await history.contents().catch(() => null);
-  if (texts) await store.images.collectGarbage([...store.getSnapshot().docs.map(({ content }) => content), ...texts]).catch(() => undefined);
+  const texts = store.getSnapshot().docs.map(({ content }) => content);
+  await store.images.collectGarbage(texts, () => history.contents()).catch(() => undefined);
 }

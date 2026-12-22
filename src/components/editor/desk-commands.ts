@@ -5,10 +5,11 @@ import { blocks } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, moveLines, setHeading } from "@/lib/editor/commands";
 import { addColumn, addRow, removeColumn, removeRow, tidyTable } from "@/lib/editor/table";
 import { settingsStore } from "@/lib/settings";
+import { isOwn } from "@/lib/storage/doc-store";
 import { templates } from "@/lib/templates";
 import { insert, keepVersion, moveDocument, newDocument, openSample, removeDocument, renameDocument, write } from "./actions";
 import { desk, setView, showDrawer, toggleDrawer, useDocs, useSettings, useSides, withTyped } from "./desk";
-import { leave, type Way } from "./exports";
+import { leave, leaveAll, type Way } from "./exports";
 import { lines, marks } from "./toolbar";
 import { altWorks, views } from "./views";
 
@@ -24,7 +25,7 @@ const ways: readonly { way: Way; name: string; keys?: string; also: string }[] =
 
 /** Everything the editor can do, for the keyboard, the command palette and the sheet of shortcuts. */
 export function useDeskCommands(): void {
-  const { ready, activeId } = useDocs();
+  const { ready, activeId, docs } = useDocs();
   const { viewMode, focusParagraph, typewriter, quiet } = useSettings();
   const { typed } = useSides();
   const kit = useKitText();
@@ -90,6 +91,7 @@ export function useDeskCommands(): void {
     { id: "table-tidy", title: t("Line up the columns"), group: table, run: doing(tidyTable) },
 
     ...ways.map(({ way, name, keys, also }) => ({ id: `export-${way}`, title: t(name), group: out, keys, also, run: () => void leave(way) })),
+    { id: "export-all", title: t("Download all documents"), when: docs.some(isOwn), also: "zip backup archive", run: () => void leaveAll() },
     { id: "help", title: t("Keyboard shortcuts"), run: () => showPanel("keys") },
     // For the sheet of shortcuts, which knows this key only as Ctrl+K.
     { id: "commands", title: kit("Search or run a command"), group: view, keys: "mod+shift+p", whileWriting: true, onlyKeys: true, run: () => showPanel("palette") },

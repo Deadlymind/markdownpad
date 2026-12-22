@@ -24,7 +24,8 @@ It is free, needs no account and has no server. Documents are written, kept and 
 **Keep**
 
 - Any number of documents, saved as you type, with folders, search through all of them and an outline.
-- Open Markdown, plain text and HTML files, several at once, or drop them on the window.
+- Open Markdown, plain text and HTML files, several at once or packed in a ZIP file, or drop them on the window.
+- All documents in one ZIP file, with their folders and pictures, to keep as a backup or to open in another browser.
 - Earlier versions of each document, kept without being asked for. Compare one with the text of today word by word, give it a name, or restore it.
 - Templates for minutes, a readme, a letter, a recipe and slides.
 
@@ -39,7 +40,7 @@ It reads CommonMark and the GitHub extensions (tables, task lists, strikethrough
 
 ## Privacy
 
-Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices, and clearing the browser's site data deletes them, so export what you want to keep elsewhere.
+Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices by themselves, and clearing the browser's site data deletes them, so save a ZIP file of them now and then.
 
 ## How it is built
 
