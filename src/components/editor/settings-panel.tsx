@@ -30,7 +30,7 @@ export function SettingsPanel() {
 }
 
 /** The same settings, in the panel at the top and in the one for phones. */
-export function SettingsForm({ children }: { children?: ReactNode }) {
+export function SettingsForm() {
   useLocale();
   return (
     <>
@@ -51,7 +51,6 @@ export function SettingsForm({ children }: { children?: ReactNode }) {
           </Toggle>
         ))}
       </fieldset>
-      {children}
     </>
   );
 }

@@ -155,6 +155,36 @@ export class Database<Name extends string> {
     });
   }
 
+  /**
+   * Stores items, but only over what this page knows to lie there. Where another page has been quicker,
+   * its item stays, and comes back in the answer.
+   */
+  async replace<T extends Item>(name: Name, items: readonly T[], fits: (there: T, item: T) => boolean): Promise<T[]> {
+    if (items.length === 0) return [];
+    const transaction = await this.begin(name, "readwrite");
+    if (!transaction) {
+      // In memory there is nobody else.
+      for (const item of items) this.kept(name).set(item.id, item);
+      return [];
+    }
+    const others: T[] = [];
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("The database gave up"));
+      const store = transaction.objectStore(name);
+      items.forEach((item, index) => {
+        const asked = store.get(item.id);
+        asked.onsuccess = () => {
+          const there = asked.result as T | undefined;
+          if (there && !fits(there, item)) others.push(there);
+          else store.put(item);
+          if (index === items.length - 1) transaction.commit?.();
+        };
+      });
+    });
+    return others;
+  }
+
   async all<T extends Item>(name: Name): Promise<T[]> {
     const store = await this.store(name);
     return store ? ((await wrap(store.getAll())) as T[]) : ([...this.kept(name).values()] as T[]);

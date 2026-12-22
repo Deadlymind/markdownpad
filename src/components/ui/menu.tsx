@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import Link from "next/link";
 import { type ButtonHTMLAttributes, createContext, type KeyboardEvent, type MouseEvent, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { printed, useApple } from "@/kit";
 
 type Props = {
   /** What stands on the button. */
@@ -106,7 +107,8 @@ type ItemProps = {
   icon?: ReactNode;
   /** A second line that says more. */
   note?: ReactNode;
-  keys?: ReactNode;
+  /** The shortcut, as the commands name it: "mod+p". */
+  keys?: string;
   /** Present on choices that are on or off. */
   checked?: boolean;
   /** One of several, of which only one can be on. */
@@ -123,6 +125,7 @@ type ItemProps = {
 
 export function MenuItem({ icon, note, keys, checked, radio = false, blocked, tone, stay = false, onPick, children, user = false }: ItemProps) {
   const { panel, calm } = useContext(Around);
+  const apple = useApple();
   return (
     <button
       type="button"
@@ -146,7 +149,7 @@ export function MenuItem({ icon, note, keys, checked, radio = false, blocked, to
         <span data-user-content={user ? "" : undefined}>{children}</span>
         {blocked || note ? <small>{blocked ?? note}</small> : null}
       </span>
-      {keys ? <kbd>{keys}</kbd> : null}
+      {keys ? <kbd>{printed(keys, apple).join(" ")}</kbd> : null}
     </button>
   );
 }

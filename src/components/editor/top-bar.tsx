@@ -15,7 +15,7 @@ import { ExportPanel } from "./export-panel";
 import { FindItem, HelpItems } from "./help";
 import { SettingsForm, SettingsPanel } from "./settings-panel";
 import { TitleField } from "./title-field";
-import { tipOf } from "./toolbar";
+import { useTip } from "./toolbar";
 import { views } from "./views";
 
 export function TopBar({ doc }: { doc?: Doc }) {
@@ -28,7 +28,13 @@ export function TopBar({ doc }: { doc?: Doc }) {
       </Link>
       {narrow ? null : <DrawerButton />}
       {doc ? <TitleField doc={doc} /> : <span className="title-field" />}
-      {narrow ? <MorePanel /> : <WideTools />}
+      {narrow ? null : <WideTools />}
+      <div className="desk-tools">
+        {narrow ? null : <SettingsPanel />}
+        <LanguageMenu />
+        <ThemeButton />
+        {narrow ? <MorePanel /> : null}
+      </div>
       <LoadoutButton className="icon" />
     </header>
   );
@@ -51,22 +57,18 @@ function DrawerButton() {
 function WideTools() {
   useLocale();
   const { viewMode } = useSettings();
+  const tip = useTip();
   return (
     <>
       <div className="views" role="group" aria-label={t("View")}>
         {views.map(({ mode, name, icon: Icon, keys }) => (
-          <button key={mode} type="button" className="view" aria-pressed={viewMode === mode} aria-label={t(name)} data-tip={tipOf(t(name), keys)} onClick={() => setView(mode)}>
+          <button key={mode} type="button" className="view" aria-pressed={viewMode === mode} aria-label={t(name)} data-tip={tip(t(name), keys)} onClick={() => setView(mode)}>
             <Icon size={18} aria-hidden="true" />
             <span>{t(name)}</span>
           </button>
         ))}
       </div>
       <ExportPanel className="desk-export" />
-      <div className="desk-tools">
-        <SettingsPanel />
-        <LanguageMenu />
-        <ThemeButton />
-      </div>
     </>
   );
 }
@@ -78,18 +80,7 @@ function MorePanel() {
     <Menu panel label={t("More")} tip={t("More")} align="end" className="icon" menuClass="settings" face={<Ellipsis size={22} aria-hidden="true" />}>
       <FindItem />
       <MenuLine />
-      <SettingsForm>
-        <div className="setting-group">
-          <div className="setting">
-            <span>{t("Language")}</span>
-            <LanguageMenu />
-          </div>
-          <div className="setting">
-            <span>{t("Theme")}</span>
-            <ThemeButton />
-          </div>
-        </div>
-      </SettingsForm>
+      <SettingsForm />
       <MenuLine />
       <HelpItems />
     </Menu>

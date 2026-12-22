@@ -272,21 +272,6 @@ html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
 html[dir="rtl"] .setting input[role="switch"]:checked::before {
   translate: -18px 0;
 }
-/* The two buttons end where the switches above them end. */
-.setting .ld-lang {
-  min-width: 44px;
-  height: 44px;
-  margin-inline-end: -4px;
-  padding-inline: 4px;
-  border-radius: 2px;
-  font: 600 14px/1 var(--sans);
-}
-.setting .ld-lang span {
-  display: inline;
-}
-.setting > .icon {
-  margin-inline-end: -12px;
-}
 @media (pointer: coarse) {
   .setting {
     min-height: 46px;
@@ -1027,7 +1012,14 @@ html[dir="rtl"] .sides {
   }
 }
 @container typed (max-width: 520px) {
-  .status-saved:not([data-lost]) span,
+  /* The sign is enough here. The words stay for those who cannot see it. */
+  .status-saved:not([data-lost]) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .status-time {
     display: none;
   }
@@ -1534,7 +1526,8 @@ html[dir="rtl"] .sides {
 .dock {
   flex: none;
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
+  /* A long word gets more room than a short one, so that all of them fit on a small phone. */
+  grid-auto-columns: auto;
   grid-auto-flow: column;
   padding-bottom: env(safe-area-inset-bottom);
   color: var(--on-plate);
@@ -1554,6 +1547,7 @@ html[dir="rtl"] .sides {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The one that is open hangs together with the sheet above it. */
 .dock-item[aria-pressed="true"] {
@@ -1610,18 +1604,28 @@ html[dir="rtl"] .sides {
     margin-inline: 10px 4px;
     font-size: 17px;
   }
+  .desk-tools .ld-lang {
+    min-width: 40px;
+    height: 44px;
+  }
   .toolbar {
     display: none;
   }
   .status {
+    gap: 6px 12px;
     min-height: 32px;
     padding-inline: 18px;
   }
-  .status-saved:not([data-lost]) {
-    display: none;
+  .status-count {
+    gap: 12px;
   }
   .status-time {
     display: inline;
+  }
+  @container typed (max-width: 350px) {
+    .status-time {
+      display: none;
+    }
   }
   .status-help {
     display: none;
@@ -1657,6 +1661,12 @@ html[dir="rtl"] .sides {
   .compare-go,
   .compare-go .btn {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .title-sign {
+    display: none;
   }
 }
 

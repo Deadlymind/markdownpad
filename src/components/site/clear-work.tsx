@@ -3,6 +3,7 @@
 import { Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { t } from "@/i18n";
+import { homeText } from "@/lib/home-text";
 import { formatCount } from "@/lib/markdown/stats";
 import { settingsStore } from "@/lib/settings";
 import { getDocStore } from "@/lib/storage/doc-store";
@@ -27,7 +28,12 @@ export function ClearWork() {
   const [count, setCount] = useState(0);
 
   const ask = async () => {
-    const documents = await getDocStore().count().catch(() => null);
+    const documents = await getDocStore()
+      .count()
+      .then(
+        (inside) => inside + (homeText.get() === null ? 0 : 1),
+        () => null,
+      );
     if (documents === null) {
       setState("failed");
       return;
@@ -40,10 +46,12 @@ export function ClearWork() {
     dialog.current?.close();
     setState("clearing");
     try {
-      await getDocStore().clear();
-      await getHistory().clear();
-      settingsStore.forget();
-      for (const key of Object.keys(localStorage)) if (key.startsWith("markdownpad:")) localStorage.removeItem(key);
+      await getDocStore().clear(async () => {
+        await getHistory().clear();
+        settingsStore.forget();
+        homeText.set(null);
+        for (const key of Object.keys(localStorage)) if (key.startsWith("markdownpad:")) localStorage.removeItem(key);
+      });
       setState("cleared");
     } catch {
       setState("failed");

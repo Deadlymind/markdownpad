@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { fileName, isWriting, toast } from "@/kit";
 import { blockOf } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, insertBlock } from "@/lib/editor/commands";
-import { takeText } from "@/lib/handover";
+import { broughtAlong, unpacked } from "@/lib/home-text";
 import { renderMarkdown } from "@/lib/markdown/engine";
 import { htmlToMarkdown } from "@/lib/markdown/html-to-markdown";
 import { importMarkdown } from "@/lib/markdown/pictures";
@@ -159,7 +159,7 @@ export async function keepVersion(): Promise<void> {
   const safe = await store.flush();
   const kept = await history.keep(doc, "asked").catch(() => null);
   if (!safe || kept === null) toast.error("This version could not be kept", { id: "kept", description: "The browser has no room left, or blocks storage. Export your work to be safe." });
-  else if (kept) toast.success("Version kept", { id: "kept", description: "Changes are saved by themselves. Under Versions you can go back to this point." });
+  else if (kept) toast.success("Version kept", { id: "kept", description: "You find it under Versions. Give it a name there to keep it for good." });
   else toast.success("Saved in this browser", { id: "kept", description: "Nothing has changed since the last version." });
 }
 
@@ -190,16 +190,27 @@ export async function restoreVersion(version: Version): Promise<void> {
   const doc = active();
   if (!doc || doc.id !== version.doc) return;
   closeDrawer();
-  await history.keep(doc, "before").catch(() => false);
+  const safe = await history.keep(doc, "before").then(
+    () => true,
+    () => false,
+  );
   const before = doc.content;
   /** Into this document, even if another one has been opened in the meantime. */
-  const put = (text: string) => {
+  const put = (text: string, then?: () => void) => {
     if (!store.get(doc.id)) return;
     if (active()?.id !== doc.id) openDocument(doc.id);
-    withTyped(() => writer.run(({ value }) => ({ from: 0, to: value.length, insert: text, selStart: 0, selEnd: 0 })));
+    withTyped(() => {
+      writer.run(({ value }) => ({ from: 0, to: value.length, insert: text, selStart: 0, selEnd: 0 }));
+      then?.();
+    });
   };
-  put(version.content);
-  toast.success("Version restored", { id: "restored", description: "The text from before is under Versions too.", action: { label: "Undo", onClick: () => put(before) } });
+  put(version.content, () =>
+    toast.success("Version restored", {
+      id: "restored",
+      description: safe ? "The text from before is under Versions too." : "The text from before could not be kept. Undo brings it back.",
+      action: { label: "Undo", onClick: () => put(before) },
+    }),
+  );
 }
 
 // Files ---------------------------------------------------------------------------------------
@@ -300,11 +311,26 @@ async function openTexts(files: readonly File[]): Promise<void> {
   });
 }
 
+/** Whether this browser can show a picture. Some phones store them in ways that few others can read. */
+function canShow(file: Blob): Promise<boolean> {
+  const address = URL.createObjectURL(file);
+  return new Promise<boolean>((resolve) => {
+    const picture = new Image();
+    picture.onload = () => resolve(true);
+    picture.onerror = () => resolve(false);
+    picture.src = address;
+  }).finally(() => URL.revokeObjectURL(address));
+}
+
 export async function embedPictures(files: readonly File[]): Promise<void> {
   const parts: string[] = [];
   for (const file of files) {
     if (file.size > MAX_IMAGE_BYTES) {
       toast.error(t("{name} is larger than 20 MB", { name: file.name || t("Image") }));
+      continue;
+    }
+    if (!(await canShow(file))) {
+      toast.error(t("{name} cannot be shown here", { name: file.name || t("Image") }), { description: "The picture is damaged, or of a kind this browser cannot read. Save it as JPEG or PNG and try again." });
       continue;
     }
     try {
@@ -335,11 +361,14 @@ export async function takeFiles(files: readonly File[]): Promise<void> {
 /** Opens what someone brought along from the home page, or asked for in the address. */
 export async function arrive(): Promise<void> {
   await store.init();
-  const text = takeText();
-  if (text !== null && text.trim()) {
+  const text = broughtAlong();
+  if (text !== null) {
     const same = store.getSnapshot().docs.find(({ content }) => content === text);
     if (same) store.setActive(same.id);
-    else store.create({ content: text });
+    else if (text.trim()) store.create({ content: text });
+    void store.flush().then((safe) => {
+      if (safe) unpacked(text);
+    });
   }
   const address = new URL(location.href);
   if (address.searchParams.get("sample") === "1") {

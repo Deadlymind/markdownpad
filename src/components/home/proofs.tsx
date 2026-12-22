@@ -16,7 +16,8 @@ const asPicture = (html: string) =>
   html
     .replace(/<h1\b/g, '<p class="md-h1"')
     .replace(/<\/h1>/g, "</p>")
-    .replace(/\s(?:id|data-line|aria-label)="[^"]*"/g, "");
+    // A drawing finds its own styles by its id.
+    .replace(/<svg\b[\s\S]*?<\/svg>|\s(?:id|data-line|aria-label)="[^"]*"/g, (part) => (part.startsWith("<svg") ? part : ""));
 
 type SheetProps = { html: string; dir: "ltr" | "rtl"; look?: string; cover?: boolean };
 

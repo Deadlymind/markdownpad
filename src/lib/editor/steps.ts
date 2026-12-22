@@ -28,8 +28,8 @@ export function kindOf(inputType: string): Kind {
   return /^delete(?!ByCut|ByDrag)/.test(inputType) ? "deleting" : "other";
 }
 
-/** Where two texts differ. One letter more in a row of the same letters could be any of them; it is the one at the caret. */
-export function changeBetween(old: string, now: string, caret: number): Change {
+/** Where two texts differ. One letter more in a row of the same letters could be any of them; it is the one at the caret, or without one the last. */
+export function changeBetween(old: string, now: string, caret = -1): Change {
   const most = Math.min(old.length, now.length);
   let head = 0;
   while (head < most && old.charCodeAt(head) === now.charCodeAt(head)) head++;

@@ -2,7 +2,7 @@
 
 import { CodeXml, FileCode, FileDown, FileText, LoaderCircle, Presentation, Printer, TextQuote, Type } from "lucide-react";
 import { t } from "@/i18n";
-import { printed, SendMenu } from "@/kit";
+import { SendMenu } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { Menu, MenuItem, MenuLine, MenuTitle } from "../ui/menu";
 import { useCell } from "./desk";
@@ -41,7 +41,7 @@ export function ExportPanel({ className, above = false }: { className: string; a
       <MenuItem icon={<Presentation size={19} aria-hidden="true" />} note={t("One file that shows itself, a slide for every ---")} onPick={() => void leave("slides")}>
         {t("Slides (.html)")}
       </MenuItem>
-      <MenuItem icon={<Printer size={19} aria-hidden="true" />} keys={printed("mod+p").join(" ")} note={t("Laid out for paper, with page numbers")} onPick={() => void leave("print")}>
+      <MenuItem icon={<Printer size={19} aria-hidden="true" />} keys="mod+p" note={t("Laid out for paper, with page numbers")} onPick={() => void leave("print")}>
         {t("PDF or print…")}
       </MenuItem>
       <MenuLine />

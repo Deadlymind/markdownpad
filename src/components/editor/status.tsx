@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleHelp, TriangleAlert } from "lucide-react";
+import { Check, CircleHelp, Ellipsis, TriangleAlert } from "lucide-react";
 import { t } from "@/i18n";
 import { computeStats, formatCount, formatReadingTime } from "@/lib/markdown/stats";
 import { useLocale } from "@/use-locale";
@@ -13,7 +13,7 @@ const MOST = 100_000;
 
 export function Status() {
   const language = useLocale();
-  const { persistent, failing } = useDocs();
+  const { persistent, failing, saving } = useDocs();
   const caret = useCell(desk.writer.caret);
   const stats = useCell(desk.stats);
   const number = (value: number) => value.toLocaleString(language);
@@ -24,10 +24,18 @@ export function Status() {
 
   return (
     <footer className="status">
-      <p className="status-saved" data-lost={lost ? "" : undefined} role="status">
-        {lost ? <TriangleAlert size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
-        <span>{lost ?? t("Saved in this browser")}</span>
-      </p>
+      {lost ? (
+        // Only this is read out. The other changes with every pause.
+        <p key="lost" className="status-saved" data-lost="" role="alert">
+          <TriangleAlert size={16} aria-hidden="true" />
+          <span>{lost}</span>
+        </p>
+      ) : (
+        <p key="kept" className="status-saved">
+          {saving ? <Ellipsis size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+          <span>{saving ? t("Saving…") : t("Saved in this browser")}</span>
+        </p>
+      )}
       <p className="status-place" translate="no">
         {selected > 0
           ? `${formatCount(words, "{count} word", "{count} words")}, ${formatCount(selected, "{count} char selected", "{count} chars selected")}`

@@ -28,25 +28,31 @@ const DAY = 24 * HOUR;
 /** Versions without a name that are kept of one document. */
 const MOST = 60;
 
+/** Kept because someone wanted it, or because the text is nowhere else. These go before one that was kept by itself. */
+const isMeant = ({ reason }: Version): boolean => reason === "asked" || reason === "elsewhere";
+
 /**
- * Which versions can go: all of the last hour stay, then the last one of every hour, and after a
- * day the last one of every day. Versions with a name are never among them.
+ * Which versions can go: all of the last hour stay, then one of every hour, and after a day one of
+ * every day, as the clock on the wall counts them. It is the last one that was kept by hand, or
+ * else the last one. Versions with a name are never among them.
  */
 export function outdated(versions: readonly Version[], now: number): Version[] {
   const gone: Version[] = [];
-  const kept: Version[] = [];
-  const slots = new Set<string>();
+  const kept = new Map<string, Version>();
   for (const version of [...versions].sort((a, b) => b.at - a.at)) {
     if (version.name) continue;
     const age = now - version.at;
-    const slot = age < HOUR ? version.id : age < DAY ? `h${Math.floor(version.at / HOUR)}` : `d${Math.floor(version.at / DAY)}`;
-    if (slots.has(slot)) gone.push(version);
-    else {
-      slots.add(slot);
-      kept.push(version);
-    }
+    const date = new Date(version.at);
+    const day = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const slot = age < HOUR ? version.id : age < DAY ? `${day} ${date.getHours()}` : day;
+    const other = kept.get(slot);
+    if (!other) kept.set(slot, version);
+    else if (isMeant(version) && !isMeant(other)) {
+      gone.push(other);
+      kept.set(slot, version);
+    } else gone.push(version);
   }
-  return [...gone, ...kept.slice(MOST)];
+  return [...gone, ...[...kept.values()].sort((a, b) => b.at - a.at).slice(MOST)];
 }
 
 export class HistoryStore {
@@ -74,7 +80,12 @@ export class HistoryStore {
   show(doc: string): void {
     if (this.shown.get().doc === doc) return;
     this.shown.set({ doc, versions: [] });
-    void this.next(() => this.refresh(doc)).catch(() => undefined);
+    this.again();
+  }
+
+  /** Reads them again, because another tab may have kept some. */
+  again(): void {
+    void this.next(() => this.refresh(this.shown.get().doc)).catch(() => undefined);
   }
 
   /** Keeps a text, unless it is the same as the newest version. Returns whether there was anything to keep. */
@@ -146,7 +157,8 @@ export function keepVersions(store: DocStore, history: HistoryStore): () => void
 
   const settle = () => {
     clearTimeout(timer);
-    if (since && seen) void history.keep(seen, "pause").catch(() => undefined);
+    // Of a document that was deleted, or that is being cleared with all the others, nothing is kept.
+    if (since && seen && store.get(seen.id) && !store.isHalted) void history.keep(seen, "pause").catch(() => undefined);
     since = 0;
   };
   const look = () => {
@@ -164,8 +176,8 @@ export function keepVersions(store: DocStore, history: HistoryStore): () => void
     }
     const before = seen;
     seen = doc;
-    // The untouched sample changes its text with the language. That is nobody's work.
-    if (doc.sample) return;
+    // The untouched sample changes its text with the language. That is nobody's work. And what was written in another tab is kept there.
+    if (doc.sample || store.isStored(doc)) return;
     if (!since) {
       since = Date.now();
       void history.keep(before, "before", before.updatedAt).catch(() => undefined);

@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { t } from "@/i18n";
-import { printed } from "@/kit";
+import { printed, useApple } from "@/kit";
 import { blocks } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, insertLink, setHeading, toggleList, toggleQuote, toggleWrap } from "@/lib/editor/commands";
 import { type Align, addColumn, addRow, alignColumn, moveColumn, moveRow, removeColumn, removeRow, type Table, tableAt, tidyTable } from "@/lib/editor/table";
@@ -59,7 +59,11 @@ const sides: readonly { align: Align; name: string; icon: LucideIcon }[] = [
   { align: "right", name: "Align right", icon: AlignRight },
 ];
 
-export const tipOf = (name: string, keys?: string): string => (keys ? `${name}\t${printed(keys).join(" ")}` : name);
+/** What a tip says: the name, and the keys as this device calls them. */
+export function useTip(): (name: string, keys?: string) => string {
+  const apple = useApple();
+  return (name, keys) => (keys ? `${name}\t${printed(keys, apple).join(" ")}` : name);
+}
 
 type ToolButtonProps = {
   name: string;
@@ -75,6 +79,7 @@ type ToolButtonProps = {
 /** A button that acts on the text without taking the focus from it, so that a phone keeps its keyboard. */
 export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className = "", onPress }: ToolButtonProps) {
   const said = t(name);
+  const tip = useTip();
   return (
     // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- every role may have a description since ARIA 1.3
     <button
@@ -84,7 +89,7 @@ export function ToolButton({ name, icon: Icon, keys, pressed, blocked, className
       aria-pressed={pressed}
       aria-disabled={blocked ? true : undefined}
       aria-description={blocked}
-      data-tip={blocked ?? tipOf(said, keys)}
+      data-tip={blocked ?? tip(said, keys)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={blocked ? undefined : onPress}
     >
@@ -112,7 +117,7 @@ export function HeadingMenu({ above }: { above?: boolean }) {
   return (
     <Menu calm above={above} label={t("Heading")} tip={t("Heading")} className="icon" face={<Heading size={18} strokeWidth={1.9} aria-hidden="true" />}>
       {[1, 2, 3, 4, 5, 6].map((level) => (
-        <MenuItem key={level} icon={<Sign>{"#".repeat(level)}</Sign>} keys={printed(`mod+alt+${level}`).join(" ")} onPick={apply((state) => setHeading(state, level))}>
+        <MenuItem key={level} icon={<Sign>{"#".repeat(level)}</Sign>} keys={`mod+alt+${level}`} onPick={apply((state) => setHeading(state, level))}>
           {t("Heading {level}", { level })}
         </MenuItem>
       ))}
@@ -180,10 +185,10 @@ function TableTools({ table }: { table: Table }) {
           </MenuItem>
         ))}
         <MenuLine />
-        <MenuItem onPick={apply(moveRow(true))} keys={printed("alt+up").join(" ")} blocked={table.row < 2 ? t("There is no row above to change places with.") : undefined}>
+        <MenuItem onPick={apply(moveRow(true))} keys="alt+up" blocked={table.row < 2 ? t("There is no row above to change places with.") : undefined}>
           {t("Move the row up")}
         </MenuItem>
-        <MenuItem onPick={apply(moveRow(false))} keys={printed("alt+down").join(" ")} blocked={table.row === 0 ? t("The heading row stays at the top.") : table.row === table.rows.length - 1 ? t("This is the last row.") : undefined}>
+        <MenuItem onPick={apply(moveRow(false))} keys="alt+down" blocked={table.row === 0 ? t("The heading row stays at the top.") : table.row === table.rows.length - 1 ? t("This is the last row.") : undefined}>
           {t("Move the row down")}
         </MenuItem>
         <MenuItem onPick={apply(moveColumn(true))} blocked={table.column === 0 ? t("This is the first column.") : undefined}>

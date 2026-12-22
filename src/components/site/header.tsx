@@ -29,6 +29,8 @@ export function Header() {
         ))}
       </nav>
       <div className="site-tools">
+        <LanguageMenu />
+        <ThemeButton />
         <Menu label={t("Menu")} tip={t("Menu")} className="icon site-pages" align="end" face={<MenuIcon size={21} aria-hidden="true" />}>
           {pages.map(({ href, title }) => (
             <MenuLink key={href} href={href} current={path === href}>
@@ -36,8 +38,6 @@ export function Header() {
             </MenuLink>
           ))}
         </Menu>
-        <LanguageMenu />
-        <ThemeButton />
         <LoadoutButton className="icon" />
       </div>
     </header>

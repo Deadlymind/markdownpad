@@ -3,7 +3,7 @@ import { type Carry, begin, beginning, readAt, sameCarry } from "@/lib/live/sign
 import { directionOf } from "@/lib/direction";
 import { type Edit, type EditorState, offsetOfLine } from "./commands";
 import type { Match } from "./find";
-import { Steps } from "./steps";
+import { changeBetween, Steps } from "./steps";
 import { Undoable } from "./undoable";
 
 /**
@@ -145,8 +145,11 @@ export class Writer {
     if (!this.parts || this.parts.area.value === text) return;
     const { area } = this.parts;
     const { selectionStart, selectionEnd } = area;
+    // The caret stays with the words it stood at, also when something has been put in before them.
+    const { from, gone, came } = changeBetween(area.value, text);
+    const moved = (at: number) => (at <= from ? at : at >= from + gone.length ? at - gone.length + came.length : from + came.length);
     area.value = text;
-    area.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
+    area.setSelectionRange(moved(selectionStart), moved(selectionEnd));
     this.box?.take();
     this.paint();
     this.look();

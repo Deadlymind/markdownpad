@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { deriveTitle } from "@/lib/title";
 import { useLocale } from "@/use-locale";
 import { useLine } from "./room";
@@ -19,14 +19,15 @@ type Props = {
   className?: string;
   /** The line waits for this document before it comes in. */
   leads?: boolean;
-  /** Counts up when the visitor wants the first text back. */
-  round?: number;
-  onChange?: (source: string, page: string) => void;
+  /** Told every text the visitor writes. Then `source` is that text from there on, and otherwise it only says how it began. */
+  onChange?: (source: string) => void;
+  /** Told what stands on the page, every time it has been set. */
+  onDrawn?: (html: string) => void;
   children?: ReactNode;
 };
 
 /** A document you can write in on both sides of the line. */
-export function Live({ source, html, label, folio, running, className = "", leads = false, round = 0, onChange, children }: Props) {
+export function Live({ source, html, label, folio, running, className = "", leads = false, onChange, onDrawn, children }: Props) {
   const line = useLine();
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -37,18 +38,22 @@ export function Live({ source, html, label, folio, running, className = "", lead
   const touched = useRef(false);
   const pointer = useRef("mouse");
   const language = useLocale();
+  // React would write every later text into the box once more.
+  const [begin] = useState(source);
 
   const placed = useEffectEvent(() => {
     if (leads) line.ready();
   });
-  const changed = useEffectEvent((text: string, sheet: HTMLElement) => {
+  const changed = useEffectEvent((text: string) => {
     touched.current = true;
-    onChange?.(text, sheet.innerHTML);
+    onChange?.(text);
   });
+  const drawn = useEffectEvent((sheet: HTMLElement) => onDrawn?.(sheet.innerHTML));
+  const isTold = onChange !== undefined;
 
   useEffect(() => {
     if (!stage.current || !page.current || !typed.current || !marks.current || !box.current) return;
-    const made = new Typesetter({ stage: stage.current, page: page.current, typed: typed.current, marks: marks.current, box: box.current }, line, { placed: () => placed(), changed: (text, sheet) => changed(text, sheet) });
+    const made = new Typesetter({ stage: stage.current, page: page.current, typed: typed.current, marks: marks.current, box: box.current }, line, { placed: () => placed(), changed: (text) => changed(text), drawn: (sheet) => drawn(sheet) });
     setter.current = made;
     made.start();
     return () => {
@@ -57,13 +62,10 @@ export function Live({ source, html, label, folio, running, className = "", lead
     };
   }, [line]);
 
-  // Another language, or back to the beginning.
-  const last = useRef(round);
+  // Another language, back to the beginning, or a text from the last visit.
   useEffect(() => {
-    if (last.current !== round) touched.current = false;
-    last.current = round;
-    if (!touched.current) setter.current?.replace(source);
-  }, [source, round, language]);
+    if (isTold || !touched.current) setter.current?.replace(source);
+  }, [source, isTold, language]);
 
   return (
     <div
@@ -108,7 +110,7 @@ export function Live({ source, html, label, folio, running, className = "", lead
         ref={box}
         className="live-box"
         aria-label={label}
-        defaultValue={source}
+        defaultValue={begin}
         wrap="off"
         rows={1}
         spellCheck={false}

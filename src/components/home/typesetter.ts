@@ -19,8 +19,10 @@ type Parts = { stage: HTMLElement; page: HTMLElement; typed: HTMLElement; marks:
 type Reports = {
   /** Both layers stand. */
   placed: () => void;
-  /** The visitor has changed the text. `page` holds what became of it. */
-  changed: (source: string, page: HTMLElement) => void;
+  /** The visitor has changed the text. */
+  changed: (source: string) => void;
+  /** `page` holds what has become of the text. */
+  drawn: (page: HTMLElement) => void;
 };
 
 const TRACKING = -0.025;
@@ -204,12 +206,12 @@ export class Typesetter {
     page.dir = directionOf(this.source);
     const finished = engine.enhance(page, { images: null, imageMode: "object", mathOutput: "htmlAndMathml", look: "serif", dark: document.documentElement.classList.contains("dark"), interactive: true });
     this.layout();
-    if (edited) {
-      this.reveal();
-      this.reports.changed(this.source, page);
-    }
+    if (edited) this.reveal();
+    this.reports.drawn(page);
     await finished;
-    if (ticket === this.ticket) this.layout();
+    if (ticket !== this.ticket) return;
+    this.layout();
+    this.reports.drawn(page);
   }
 
   private layout(): void {
@@ -470,6 +472,8 @@ export class Typesetter {
   input(): void {
     this.source = this.parts.box.value;
     this.goal = null;
+    // Before anything else, so that the text is kept even if the page closes now.
+    this.reports.changed(this.source);
     void this.draw(true);
   }
 
