@@ -7,7 +7,8 @@ const html = (source: string, more = {}) => renderMarkdown(source, { ...options,
 
 describe("renderMarkdown", () => {
   it("remembers the source line of every block", () => {
-    expect(html("# One\n\ntext\n\n- a\n- b")).toMatch(/<h1 data-line="0" id="one">.*<p data-line="2">.*<ul data-line="4">.*<li data-line="4">.*<li data-line="5">/s);
+    const places = [...html("# One\n\ntext\n\n- a\n- b").matchAll(/<(\w+)[^>]* data-line="(\d+)"/g)].map(([, tag, line]) => `${tag} ${line}`);
+    expect(places).toEqual(["h1 0", "p 2", "ul 4", "li 4", "li 5"]);
   });
 
   it("turns tasks into named boxes", () => {
