@@ -4,7 +4,7 @@ import { Minimize2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
-import { toast, useIntake } from "@/kit";
+import { toast, useIntake, useOffline } from "@/kit";
 import { computeStats } from "@/lib/markdown/stats";
 import { settingsStore } from "@/lib/settings";
 import type { Doc } from "@/lib/storage/doc-store";
@@ -35,6 +35,7 @@ export function Workspace() {
   const doc = useDoc();
   const { quiet, sidebarOpen } = useSettings();
   const narrow = useNarrow();
+  const { state: kept } = useOffline();
   useDeskCommands();
   useRoom();
 
@@ -61,6 +62,14 @@ export function Workspace() {
   useEffect(() => {
     if (ready) void store.refreshLanguage();
   }, [ready, language]);
+
+  useEffect(() => {
+    if (kept !== "ready") return;
+    void import("@/lib/markdown/typeface").then(
+      ({ keepTypefaces }) => keepTypefaces(),
+      () => undefined,
+    );
+  }, [kept]);
 
   return (
     <div className="desk" data-quiet={quiet || undefined} data-ready={ready || undefined}>

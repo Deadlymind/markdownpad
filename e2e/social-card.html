@@ -71,12 +71,22 @@
     line-height: 1.5;
     letter-spacing: 0;
   }
+  :lang(ko).sc-text {
+    word-break: keep-all;
+  }
+  :lang(ja).sc-text {
+    word-break: auto-phrase;
+  }
   .sc-raw {
     padding-inline: 44px 0;
-    font: 400 32px/1 var(--typed);
+    font: 400 30px/1 var(--typed);
     letter-spacing: -0.03em;
     color: #ffffff;
     white-space: nowrap;
+  }
+  [dir="rtl"] .sc-raw {
+    padding-inline: 0 44px;
+    text-align: right;
   }
   .sc-raw b {
     font-weight: 400;

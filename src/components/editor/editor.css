@@ -212,6 +212,7 @@ html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
   justify-content: space-between;
   gap: 18px;
   min-height: 40px;
+  padding-block: 2px;
   cursor: pointer;
 }
 .setting > span {

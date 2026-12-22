@@ -439,6 +439,38 @@ test("works where the browser keeps nothing, and says so", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("writes, sets formulas and exports as before", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await openEditor(page);
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 60_000 });
+    // The typefaces come last, those of formulas that nobody has written yet included.
+    const formulas = () =>
+      page.evaluate(async () => {
+        const kept = await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()));
+        return kept.flat().filter(({ url }) => /KaTeX_[^/]*\.woff2$/.test(url)).length;
+      });
+    await expect.poll(formulas, { timeout: 20_000 }).toBeGreaterThanOrEqual(20);
+    await context.setOffline(true);
+    await page.reload();
+    const problems = watch(page);
+    const text = await openEditor(page);
+    await text.fill("# Far from any mast\n\nA $\\mathfrak{g}$ and a **bold** word.\n\n```js\nconst signal = null;\n```\n\n```mermaid\nflowchart LR\n  A[No signal] --> B[No problem]\n```\n");
+    const paper = printed(page);
+    await expect(paper.locator(".katex-html .mathfrak")).toBeVisible();
+    await expect(paper.locator(".hljs-keyword")).toHaveText("const");
+    await expect(paper.locator(".md-mermaid svg")).toContainText(/No\s*problem/);
+    await expect.poll(() => page.evaluate(() => [...document.fonts].some(({ family, status }) => family.includes("KaTeX_Fraktur") && status === "loaded"))).toBe(true);
+    const [file] = await Promise.all([page.waitForEvent("download"), take(page, /Web page/)]);
+    const web = readFileSync(await file.path(), "utf8");
+    for (const family of ["Literata", "Courier Prime", "KaTeX_Fraktur"]) expect(web).toContain(`@font-face{font-family:"${family}"`);
+    await page.reload();
+    await expect(typed(page)).toHaveValue(/^# Far from any mast/);
+    expect(problems.filter((problem) => problem.startsWith("error:"))).toEqual([]);
+  });
+});
+
 test("stays quick in a document as long as a book", async ({ page }) => {
   test.setTimeout(120_000);
   const text = await openEditor(page);

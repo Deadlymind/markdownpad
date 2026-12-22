@@ -149,6 +149,17 @@ export async function carriedFormulas(html: string): Promise<string> {
   return [...(await Promise.all(files.map((one) => carried(one, one.family)))), ...rules].join("\n");
 }
 
+/**
+ * Without a connection, texts and exports still need their typefaces. The worker that keeps this app
+ * sees only what is asked for after it has started. So the files in use are asked for once more, and
+ * those of the formulas with them.
+ */
+export async function keepTypefaces(): Promise<void> {
+  const used = performance.getEntriesByType("resource").flatMap(({ name }) => (/\.woff2$/.test(name) ? [name] : []));
+  const formulas = faces().flatMap(({ family, address }) => (family.startsWith("KaTeX_") ? [address] : []));
+  await Promise.all([...new Set([...used, ...formulas])].map((address) => fetch(address, { priority: "low" }).catch(() => undefined)));
+}
+
 /** Diagrams are drawn with the names this site gives its typefaces. An exported file knows the real ones. */
 export function withRealNames(html: string): string {
   let out = html;

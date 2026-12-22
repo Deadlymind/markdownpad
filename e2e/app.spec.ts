@@ -69,6 +69,13 @@ test.describe("on a computer", () => {
     await expect(text).toHaveValue(/- \[x\] Tick this box/);
     await page.keyboard.press("Control+z");
     await expect(paper.getByRole("checkbox").nth(1)).not.toBeChecked();
+    // Undone before the page could follow, the box goes back as well.
+    await paper.getByRole("checkbox").nth(1).evaluate((input: HTMLInputElement) => {
+      input.click();
+      document.querySelector<HTMLElement>(".toolbar .undo")?.click();
+    });
+    await expect(text).toHaveValue(/- \[ \] Tick this box/);
+    await expect(paper.getByRole("checkbox").nth(1)).not.toBeChecked();
 
     await page.waitForTimeout(700);
     await page.reload();

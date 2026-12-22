@@ -76,7 +76,7 @@ function Size() {
   };
   return (
     <div className="setting setting-size">
-      <label htmlFor={id}>{t("Size of the typed text")}</label>
+      <label htmlFor={id}>{t("Editor font size")}</label>
       <span>
         <input id={id} type="range" min={SIZES.min} max={SIZES.max} value={editorFontSize} onChange={(event) => set(event.target.valueAsNumber)} data-first="" />
         <input

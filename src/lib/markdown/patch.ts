@@ -60,4 +60,6 @@ export function patch(root: HTMLElement, html: string, fresh = false): void {
   for (const node of old.slice(head, old.length - tail)) node.remove();
   const rest = old[old.length - tail] ?? null;
   for (const node of next.slice(head, next.length - tail)) root.insertBefore(node, tail > 0 ? rest : null);
+  // A click ticks a box before the text says so. If the text went back in the meantime, so does the box.
+  for (const box of root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) if (box.checked !== box.defaultChecked) box.checked = box.defaultChecked;
 }
