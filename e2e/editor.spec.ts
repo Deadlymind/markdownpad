@@ -124,7 +124,12 @@ test("keeps versions, compares them word by word and goes back", async ({ page }
   await shoot(page, "markdownpad-ask");
   await page.keyboard.press("Enter");
   await expect(list.getByText("Before the revolution")).toBeVisible();
+  // Escape leads back to the text, ready to go on writing.
+  await page.keyboard.press("Escape");
+  await expect(compare).toBeHidden();
+  await expect(text).toBeFocused();
 
+  await list.getByRole("button", { name: /^Before the revolution/ }).click();
   await compare.getByRole("button", { name: "Restore this version" }).click();
   await expect(compare).toBeHidden();
   await expect(text).toHaveValue(/Meetings end at noon\. Everybody brings a pencil\./);
@@ -613,8 +618,11 @@ test("stays quick in a document as long as a book", async ({ page }) => {
   const text = await openEditor(page);
   const chapter = (number: number) => `## Chapter ${number}\n\n${"The comma asked for a pause, and **got one**. ".repeat(12)}\n\n- one\n- two\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n`;
   const book = `# A long one\n\n${Array.from({ length: 400 }, (_, index) => chapter(index + 1)).join("")}`;
-  await text.fill(book);
+  // It comes as a file, because the browser takes half a minute to put in as many lines the way a test types them.
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "Book.md", mimeType: "text/markdown", buffer: Buffer.from(book) });
+  await expect(page.getByLabel("Document title")).toHaveValue("Book");
   await expect(printed(page).locator("h2")).toHaveCount(400, { timeout: 30_000 });
+  await text.focus();
   await page.keyboard.press("Control+End");
   await page.evaluate(() => {
     const kept = window as Window & { waits?: number[] };
@@ -683,6 +691,7 @@ test("packs every document into one file, and opens it again where nothing is le
   await expect(list.getByRole("button", { name: /^Kitchen\/Sunday/ })).toBeVisible();
   await list.getByRole("button", { name: /^Album/ }).click();
   await expect(typed(page)).toHaveValue(`${album}\n`);
+  await expect(page.locator(".status-count")).toContainText("3 words");
   await expect.poll(() => printed(page).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
   await shoot(page, "markdownpad-archive");
   await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();

@@ -437,8 +437,9 @@ html[dir="rtl"] .setting input[role="switch"]:checked::before {
   padding: 8px 11px 0;
 }
 .docs-end .plate-button {
+  align-items: flex-start;
   width: 100%;
-  padding-block: 7px 8px;
+  padding-block: 8px 9px;
 }
 .docs-end small {
   display: block;

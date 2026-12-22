@@ -101,8 +101,8 @@ function Screen({ slides, theme, dir, at }: Props & { at: number }) {
   const press = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key } = event;
-    const onButton = event.target instanceof Element && event.target.closest("a, button");
-    if (onButton && (key === " " || key === "Enter")) return;
+    const own = event.target instanceof Element && event.target.closest("a, button, summary");
+    if (own && (key === " " || key === "Enter")) return;
     const forward = rtl() ? "ArrowLeft" : "ArrowRight";
     const back = rtl() ? "ArrowRight" : "ArrowLeft";
     if (key === " " ? !event.shiftKey : [forward, "ArrowDown", "PageDown", "Enter"].includes(key)) go(at + 1);

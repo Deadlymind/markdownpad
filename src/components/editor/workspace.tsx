@@ -108,16 +108,17 @@ function Sides({ doc }: { doc: Doc }) {
     page.show({ doc: doc.id, text: doc.content, language, look: previewTheme, dark: resolvedTheme === "dark", math, mermaid });
   }, [doc.id, doc.content, language, previewTheme, resolvedTheme, math, mermaid]);
 
-  // The number follows the text without counting a long one for every key.
-  const next = useRef(0);
+  // The number follows the text without counting a long one for every key. Another document is counted at once.
+  const counted = useRef({ doc: "", next: 0 });
   useEffect(() => {
     const count = () => {
       const start = performance.now();
       stats.set(computeStats(doc.content, language));
       const end = performance.now();
-      next.current = end + COUNT_PAUSE + 4 * (end - start);
+      counted.current = { doc: doc.id, next: end + COUNT_PAUSE + 4 * (end - start) };
     };
-    const timer = setTimeout(count, Math.max(0, next.current - performance.now()));
+    const { doc: last, next } = counted.current;
+    const timer = setTimeout(count, last === doc.id ? Math.max(0, next - performance.now()) : 0);
     return () => clearTimeout(timer);
   }, [doc.id, doc.content, language]);
 

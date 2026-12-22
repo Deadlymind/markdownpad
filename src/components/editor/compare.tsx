@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw, Tag, X } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { compare, fold, type Part, tally } from "@/lib/compare/diff";
 import { directionOf } from "@/lib/direction";
@@ -10,7 +10,7 @@ import type { Version } from "@/lib/storage/history";
 import { capital, clock, day } from "@/lib/when";
 import { useLocale } from "@/use-locale";
 import { nameVersion, restoreVersion } from "./actions";
-import { desk } from "./desk";
+import { desk, typedShows } from "./desk";
 import { useNow } from "./use-now";
 
 function Parts({ parts }: { parts: readonly Part[] }) {
@@ -34,9 +34,18 @@ export function Compare({ version, text }: { version: Version; text: string }) {
 
   const when = `${capital(day(version.at, now, language), language)}, ${clock(version.at, language)}`;
   const same = gone + come === 0;
-  const close = () => desk.compared.set(null);
+  const close = () => {
+    desk.compared.set(null);
+    // Back to the text, which could not have the focus until now.
+    if (typedShows() && !matchMedia("(pointer: coarse)").matches) requestAnimationFrame(() => desk.writer.focus());
+  };
+  const press = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    close();
+  };
   return (
-    <section className="compare" aria-labelledby="compare-title">
+    <section className="compare" aria-labelledby="compare-title" onKeyDown={press}>
       <header className="compare-head">
         <div>
           <h2 id="compare-title" ref={title} tabIndex={-1} data-user-content="">

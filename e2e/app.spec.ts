@@ -133,6 +133,11 @@ test.describe("on a computer", () => {
     await expect(paper.locator(".md-stage.now .footnotes")).toContainText("asked to join two meetings");
     await paper.waitForTimeout(250);
     await shoot(paper, "markdownpad-exported-slide-2");
+    // On a link that has the focus, Enter belongs to the link and does not turn the slide.
+    await paper.locator(".md-stage.now a").first().focus();
+    await paper.keyboard.press("Enter");
+    await paper.waitForTimeout(150);
+    await expect(paper.locator(".md-stage.now table")).toBeVisible();
     await paper.keyboard.press("End");
     await expect(paper.locator(".md-stage.now")).toContainText("the full stop had the last word");
     // A link to a heading leads to the slide it is on, and a number to the slide with that number.

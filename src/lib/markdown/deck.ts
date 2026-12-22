@@ -67,6 +67,8 @@ const deckScript = `
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
+    // A link that was reached with Tab keeps its own keys.
+    if ((key === " " || key === "Enter") && event.target.closest("a, summary")) return;
     if (key === " " ? !event.shiftKey : ["PageDown", "ArrowDown", "Enter", rtl ? "ArrowLeft" : "ArrowRight"].includes(key)) show(now + 1);
     else if (key === " " || ["PageUp", "ArrowUp", "Backspace", rtl ? "ArrowRight" : "ArrowLeft"].includes(key)) show(now - 1);
     else if (key === "Home") show(0);

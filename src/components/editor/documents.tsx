@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Copy, Download, Ellipsis, FileUp, FolderDown, FolderInput, FolderMinus, Pencil, Plus, Search, SquarePen, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Download, Ellipsis, FileUp, FolderDown, FolderInput, FolderMinus, LoaderCircle, Pencil, Plus, Search, SquarePen, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/i18n";
 import { Cell } from "@/lib/cell";
@@ -23,7 +23,8 @@ export function Documents() {
   useLocale();
   const { docs, activeId, persistent } = useDocs();
   const [query, setQuery] = useState("");
-  const busy = useCell(making) !== null;
+  const packing = useCell(making) === "all";
+  const PackIcon = packing ? LoaderCircle : FolderDown;
   const folders = foldersOf(docs);
   const loose = docs.filter(({ folder }) => !folder);
   const hits = searchDocs(docs, query);
@@ -96,11 +97,11 @@ export function Documents() {
           <p className="drawer-note">{persistent ? t("Saved in this browser only. Export anything you want to keep elsewhere.") : t("This browser is blocking storage, so documents will be lost when the tab closes. Export your work.")}</p>
           {docs.some(isOwn) ? (
             <div className="docs-end">
-              <button type="button" className="plate-button" disabled={busy} onClick={() => void leaveAll()}>
-                <FolderDown size={18} aria-hidden="true" />
+              <button type="button" className="plate-button" onClick={() => void leaveAll()}>
+                <PackIcon size={18} className={packing ? "spin" : undefined} aria-hidden="true" />
                 <span>
                   {t("Download all documents")}
-                  <small>{t("One ZIP file, which can be opened here again")}</small>
+                  <small>{t("One ZIP file that opens here again")}</small>
                 </span>
               </button>
             </div>

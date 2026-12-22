@@ -18,5 +18,6 @@ describe("day", () => {
     expect(day(new Date(2026, 4, 20, 0, 1).getTime(), now, "en")).toBe("today");
     expect(day(new Date(2026, 4, 19, 23, 59).getTime(), now, "en")).toBe("yesterday");
     expect(day(new Date(2026, 4, 12).getTime(), now, "en")).toBe("Tuesday, May 12");
+    expect(day(new Date(2024, 4, 12).getTime(), now, "en")).toBe("Sunday, May 12, 2024");
   });
 });

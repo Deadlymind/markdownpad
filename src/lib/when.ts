@@ -12,9 +12,11 @@ export function ago(at: number, now: number, language: string): string {
   if (age < HOUR) return say.format(-Math.floor(age / MINUTE), "minute");
   if (age < DAY) return say.format(-Math.floor(age / HOUR), "hour");
   if (age < 7 * DAY) return say.format(-Math.floor(age / DAY), "day");
-  const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", ...(thisYear ? {} : { year: "numeric" }) }).format(at);
+  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", ...yearOf(at, now) }).format(at);
 }
+
+/** The year goes without saying as long as it is this one. */
+const yearOf = (at: number, now: number): { year?: "numeric" } => (new Date(at).getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" });
 
 const dayOf = (at: number) => {
   const date = new Date(at);
@@ -26,7 +28,7 @@ export function day(at: number, now: number, language: string): string {
   // Rounded, because a day on which the clocks change is an hour shorter or longer.
   const days = Math.round((dayOf(now) - dayOf(at)) / DAY);
   if (days < 2) return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-days, "day");
-  return new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long" }).format(at);
+  return new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long", ...yearOf(at, now) }).format(at);
 }
 
 export const clock = (at: number, language: string): string => new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(at);
