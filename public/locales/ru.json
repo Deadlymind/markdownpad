@@ -97,7 +97,7 @@
   "Light": "Светлая",
   "Link": "Ссылка",
   "Ln": "Стр.",
-  "Ln {line}, Col {column}": "Строка {line}, столбец {column}",
+  "Ln {line}, Col {column}": "Стр. {line}, стлб. {column}",
   "Main": "Основная навигация",
   "Markdown copied": "Markdown скопирован",
   "Markdown file (.md)": "Файл Markdown (.md)",

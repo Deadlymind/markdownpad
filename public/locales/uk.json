@@ -97,7 +97,7 @@
   "Light": "Світла",
   "Link": "Посилання",
   "Ln": "Ряд.",
-  "Ln {line}, Col {column}": "Рядок {line}, стовпець {column}",
+  "Ln {line}, Col {column}": "Ряд. {line}, стовп. {column}",
   "Main": "Основна навігація",
   "Markdown copied": "Markdown скопійовано",
   "Markdown file (.md)": "Файл Markdown (.md)",
