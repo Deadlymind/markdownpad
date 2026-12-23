@@ -354,7 +354,7 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Escape");
     await expect(list).toBeHidden();
 
-    await page.getByRole("button", { name: "More", exact: true }).tap();
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await page.waitForTimeout(200);
     expect(await edges(page)).toHaveLength(1);
     await shoot(page, "markdownpad-phone-more");

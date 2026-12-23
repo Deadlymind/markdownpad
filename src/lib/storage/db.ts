@@ -1,6 +1,9 @@
 /**
  * A very small promise wrapper around IndexedDB. When the browser refuses it, as some private
  * windows do, everything is kept in memory instead and the page says that it will not last.
+ *
+ * The classic design of this app works with the same database: its version and the shape of the
+ * documents and pictures belong to both. It leaves alone what it does not know, such as `folder`.
  */
 
 export type StoredDoc = {
@@ -188,6 +191,12 @@ export class Database<Name extends string> {
   async all<T extends Item>(name: Name): Promise<T[]> {
     const store = await this.store(name);
     return store ? ((await wrap(store.getAll())) as T[]) : ([...this.kept(name).values()] as T[]);
+  }
+
+  /** The names of all items, without reading any of them. */
+  async keys(name: Name): Promise<string[]> {
+    const store = await this.store(name);
+    return store ? ((await wrap(store.getAllKeys())) as string[]) : [...this.kept(name).keys()];
   }
 
   /** Every item whose `index` has this value. */

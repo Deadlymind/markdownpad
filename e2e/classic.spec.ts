@@ -1,0 +1,168 @@
+// One desk for both designs: they read and write the same documents. Runs with both designs behind the real web server.
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { button, listen, open, stored } from "./both/steps";
+import { png } from "./samples";
+
+type Doc = { id: string; title: string; content: string; sample?: boolean; folder?: string };
+
+const typed = (page: Page): Locator => page.getByRole("textbox", { name: "Markdown source" });
+/** The documents as the database holds them. */
+const documents = async (page: Page): Promise<Doc[]> => JSON.parse((await stored(page))["database markdownpad docs"] ?? "[]") as Doc[];
+const isStored = (page: Page, ...texts: string[]) => expect.poll(async () => (await documents(page)).map(({ content }) => content).sort()).toEqual([...texts].sort());
+
+async function writeAtEnd(page: Page, words: string): Promise<void> {
+  await typed(page).focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText(words);
+}
+
+test("a document goes on in the other design, and coming to look changes nothing", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/editor/", "classic");
+  await typed(page).fill("# Trip\n\nPack the tent.\n");
+  await isStored(page, "# Trip\n\nPack the tent.\n");
+  const before = await stored(page);
+
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue("# Trip\n\nPack the tent.\n");
+  await page.waitForTimeout(1500);
+  const after = await stored(page);
+  for (const [name, value] of Object.entries(before)) expect(after[name], name).toBe(value);
+
+  // Written on here, it is there with the new words, and the other way round. It stays one document.
+  await writeAtEnd(page, "Ask about the ferry.\n");
+  await isStored(page, "# Trip\n\nPack the tent.\nAsk about the ferry.\n");
+  await open(page, "/editor/", "classic");
+  await expect(typed(page)).toHaveValue("# Trip\n\nPack the tent.\nAsk about the ferry.\n");
+  await writeAtEnd(page, "It leaves at noon.\n");
+  await isStored(page, "# Trip\n\nPack the tent.\nAsk about the ferry.\nIt leaves at noon.\n");
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue("# Trip\n\nPack the tent.\nAsk about the ferry.\nIt leaves at noon.\n");
+  expect(await documents(page)).toHaveLength(1);
+  expect(faults).toEqual([]);
+});
+
+test("what only the new design knows outlasts an edit in the classic one", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/editor/", "new");
+  await typed(page).fill("# Ferry\n\nTimes.\n");
+  await page.getByRole("button", { name: "Documents", exact: true }).click();
+  const drawer = page.locator("#drawer");
+  await drawer.getByRole("button", { name: "Actions for Ferry" }).click();
+  await page.getByRole("menuitem", { name: "Move to a folder" }).click();
+  await page.getByRole("dialog", { name: "Move to a folder" }).getByRole("textbox").fill("Trips");
+  await page.keyboard.press("Enter");
+  await expect(drawer.getByRole("button", { name: /^Trips/ })).toBeVisible();
+  await expect.poll(async () => (await documents(page))[0].folder).toBe("Trips");
+
+  await open(page, "/editor/", "classic");
+  await writeAtEnd(page, "At noon.\n");
+  await isStored(page, "# Ferry\n\nTimes.\nAt noon.\n");
+  // One more, made there.
+  await page.getByRole("button", { name: "New document" }).click();
+  await typed(page).fill("# Tent\n\nTwo poles are missing.\n");
+  await isStored(page, "# Ferry\n\nTimes.\nAt noon.\n", "# Tent\n\nTwo poles are missing.\n");
+
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue("# Tent\n\nTwo poles are missing.\n");
+  await expect(drawer.getByRole("button", { name: /^Trips/ })).toBeVisible();
+  expect((await documents(page)).map(({ title, folder }) => `${folder ?? "-"} ${title}`).sort()).toEqual(["- Tent", "Trips Ferry"]);
+  expect(faults).toEqual([]);
+});
+
+test("each design keeps its own first document and its own settings", async ({ page }) => {
+  await open(page, "/editor/", "classic");
+  await expect(typed(page)).toHaveValue(/^# Welcome to MarkdownPad/);
+  await expect.poll(async () => (await documents(page)).length).toBe(1);
+  const [sample] = await documents(page);
+  expect(sample.sample).toBe(true);
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  const settings = async () => (await stored(page))["local markdownpad:settings"];
+  const mine = await settings();
+  expect(mine).toContain('"sidebarOpen":false');
+
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue(/^# Minutes of the punctuation committee/);
+  await page.keyboard.press("Alt+5");
+  await expect(page.locator(".deck-list .slide")).toHaveCount(5);
+  await page.reload();
+  await expect(page.locator(".deck-list .slide")).toHaveCount(5);
+  expect(await settings()).toBe(mine);
+  expect(await documents(page)).toEqual([sample]);
+
+  await open(page, "/editor/", "classic");
+  await expect(typed(page)).toHaveValue(/^# Welcome to MarkdownPad/);
+  await expect(page.getByRole("button", { name: "Show sidebar" })).toBeVisible();
+});
+
+test("a picture that only an earlier version shows is still there after a visit to the classic design", async ({ page }) => {
+  await open(page, "/editor/", "new");
+  await typed(page).fill("# Album\n\n");
+  const files = page.locator('input[type="file"]').first();
+  const pictures = async () => (await stored(page))["database markdownpad images"] ?? "";
+  const put = async (name: string) => {
+    await typed(page).focus();
+    await page.keyboard.press("Control+End");
+    await files.setInputFiles(png(48, 32, undefined, name));
+    await expect(typed(page)).toHaveValue(/attachment:[a-z0-9-]+\)$/);
+  };
+  await put("shown before.png");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Version kept")).toBeVisible();
+  // Taken out again, and another one put in and taken out without a version in between.
+  await typed(page).fill("# Album\n\n");
+  await put("never kept.png");
+  await typed(page).fill("# Album\n\nEmpty for now.\n");
+  await isStored(page, "# Album\n\nEmpty for now.\n");
+  expect(await pictures()).toContain("shown before.png");
+  expect(await pictures()).toContain("never kept.png");
+
+  // Three days later the classic design clears away what no document shows.
+  await page.clock.setFixedTime(new Date(Date.now() + 3 * 86_400_000));
+  await open(page, "/editor/", "classic");
+  await expect(typed(page)).toHaveValue("# Album\n\nEmpty for now.\n");
+  await expect.poll(pictures).not.toContain("never kept.png");
+  expect(await pictures()).toContain("shown before.png");
+
+  await open(page, "/editor/", "new");
+  await page.getByRole("button", { name: "Documents", exact: true }).click();
+  await page.locator("#drawer").getByRole("tab", { name: "Versions" }).click();
+  await page.locator("#drawer").getByRole("listitem").filter({ hasText: "Kept by hand" }).getByRole("button").first().click();
+  await page.getByRole("button", { name: /^Restore/ }).first().click();
+  await expect.poll(() => page.getByRole("region", { name: "Preview" }).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
+});
+
+test("a classic tab that was left open writes over nothing that was written here", async ({ page, context }) => {
+  await open(page, "/editor/", "classic");
+  await typed(page).fill("Dear reader,\n");
+  await isStored(page, "Dear reader,\n");
+  const here = await context.newPage();
+  await open(here, "/editor/", "new");
+  await expect(typed(here)).toHaveValue("Dear reader,\n");
+  await writeAtEnd(here, "this was written in the new design.\n");
+  await isStored(here, "Dear reader,\nthis was written in the new design.\n");
+
+  // The other tab does not know of it, and stores its own text.
+  await writeAtEnd(page, "And this in the tab from before.\n");
+  await isStored(page, "Dear reader,\nAnd this in the tab from before.\n");
+  // Someone comes back to the window.
+  await here.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(typed(here)).toHaveValue("Dear reader,\nAnd this in the tab from before.\nthis was written in the new design.\n");
+  await isStored(here, "Dear reader,\nAnd this in the tab from before.\nthis was written in the new design.\n");
+});
+
+test("whoever changes the design in the middle of a word takes it along", async ({ page, context }) => {
+  await open(page, "/editor/", "classic");
+  const keeps = await page.locator("script[data-keeps]").count();
+  await typed(page).fill("# Note\n\n");
+  await isStored(page, "# Note\n\n");
+  await typed(page).focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("half a wo");
+  const other = button(page, "classic").filter({ visible: true }).first();
+  let there = page;
+  if (keeps) await other.click();
+  else [there] = await Promise.all([context.waitForEvent("page"), other.click()]);
+  await expect(typed(there)).toHaveValue("# Note\n\nhalf a wo");
+  await isStored(there, "# Note\n\nhalf a wo");
+});

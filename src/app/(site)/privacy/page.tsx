@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ClearWork } from "@/components/site/clear-work";
+import { DesignNote } from "@/design/DesignSwitch";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -16,8 +17,8 @@ const sections: { title: string; body: string[]; control?: ReactNode }[] = [
   {
     title: "Where your documents live",
     body: [
-      "Documents, their earlier versions and the images you paste or drop into them are saved in your browser's own storage (IndexedDB) on your device, so they are still there when you come back. They are tied to this browser on this device: they do not sync anywhere, and other websites cannot read them.",
-      "You can delete a document from the list of documents at any time; its earlier versions go with it. Images that are no longer used by any document are removed automatically. To remove everything at once, use the button below, or clear the site data for MarkdownPad in your browser settings.",
+      "Documents, their earlier versions and the images you paste or drop into them are saved in your browser's own storage (IndexedDB) on your device, so they are still there when you come back. They are tied to this browser on this device: they do not sync anywhere, and other websites cannot read them. Both designs of MarkdownPad open the same documents.",
+      "You can delete a document from the list of documents at any time; its earlier versions go with it. Images that no document and no earlier version uses any more are removed automatically. To remove everything at once, use the button below, or clear the site data for MarkdownPad in your browser settings.",
     ],
     control: <ClearWork />,
   },
@@ -30,7 +31,10 @@ const sections: { title: string; body: string[]; control?: ReactNode }[] = [
   },
   {
     title: "Cookies and local storage",
-    body: ["MarkdownPad does not use tracking or advertising cookies. Your browser remembers your language, theme, editor settings and the last document you opened on this device."],
+    body: [
+      "MarkdownPad does not use tracking or advertising cookies. In its local storage your browser remembers your language, theme, editor settings, the last document you opened and what you have written on the home page. If a page closes before your last words are stored with the document, they wait there until the next visit.",
+    ],
+    control: <DesignNote />,
   },
   {
     title: "Content from the web inside your documents",
@@ -82,7 +86,7 @@ export default function PrivacyPage() {
       ))}
       <p className="folio-row folio-note">
         <span />
-        <span>Last updated: December 22, 2026</span>
+        <span>Last updated: December 23, 2026</span>
       </p>
     </div>
   );

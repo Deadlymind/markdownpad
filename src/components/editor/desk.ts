@@ -30,12 +30,14 @@ export type Question = {
  * desk for as long as the page is open, so going from one view to another loses nothing.
  */
 const store = getDocStore();
+const history = getHistory();
+history.onKept((content) => store.images.hold(content));
 const writer = new Writer();
 const page = new PageView(store.images);
 
 export const desk = {
   store,
-  history: getHistory(),
+  history,
   writer,
   page,
   sync: new Sync(writer, page),

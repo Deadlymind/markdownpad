@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openLibrary, type StoredImage } from "./db";
-import { ImageStore } from "./images";
+import { HELD, ImageStore } from "./images";
 
 const HOUR = 60 * 60 * 1000;
 const picture = (id: string, hours: number): StoredImage => ({ id, name: id, type: "image/png", blob: new Blob([id]), createdAt: Date.now() - hours * HOUR });
@@ -12,6 +12,39 @@ async function left(contents: string[], earlier: () => Promise<string[]>): Promi
   await new ImageStore(library).collectGarbage(contents, earlier).catch(() => undefined);
   return (await library.all<StoredImage>("images")).map(({ id }) => id);
 }
+
+describe("the pictures of earlier versions", () => {
+  it("get a date that the classic design never finds old", async () => {
+    const library = openLibrary();
+    await library.put("images", picture("one", 72), picture("two", 72));
+    const store = new ImageStore(library);
+    await store.hold("![](attachment:one) and again ![](attachment:one), and ![](attachment:nowhere)");
+    expect((await library.get<StoredImage>("images", "one"))?.createdAt).toBe(HELD);
+    expect((await library.get<StoredImage>("images", "two"))?.createdAt).toBeLessThan(Date.now());
+    // Shown by a version from before this was done: it gets the date now.
+    await store.collectGarbage([], () => Promise.resolve(["![](attachment:one)", "![](attachment:two)"]));
+    expect((await library.get<StoredImage>("images", "two"))?.createdAt).toBe(HELD);
+  });
+
+  it("go when the last version has gone, a day later", async () => {
+    const library = openLibrary();
+    const store = new ImageStore(library);
+    await library.put("images", { ...picture("one", 0), createdAt: HELD });
+    await store.collectGarbage([], () => Promise.resolve([]));
+    const left = await library.get<StoredImage>("images", "one");
+    expect(Math.abs((left?.createdAt ?? 0) - Date.now())).toBeLessThan(5000);
+    await library.put("images", picture("one", 25));
+    await store.collectGarbage([], () => Promise.resolve([]));
+    expect(await library.get<StoredImage>("images", "one")).toBeUndefined();
+  });
+
+  it("are not mistaken for the picture of the first document, which each design has for itself", async () => {
+    const library = openLibrary();
+    await library.put("images", picture("sample-notebook-de", 400), picture("sample-committee", 400));
+    await new ImageStore(library).collectGarbage([], () => Promise.resolve([]));
+    expect(await library.keys("images")).toEqual(["sample-notebook-de", "sample-committee"]);
+  });
+});
 
 describe("pictures that nothing refers to", () => {
   it("go after a day", async () => {

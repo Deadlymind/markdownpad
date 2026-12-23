@@ -317,8 +317,8 @@ html:not(.dark) .when-dark {
   flex: none;
   color: var(--soft);
 }
-/* The kit draws its icon smaller than the ones above it. */
-.menu-item[data-kit] > svg {
+/* The kit draws its icons in sizes of its own. */
+.menu-item:is([data-kit], [data-design]) > svg {
   width: 19px;
   height: 19px;
 }
@@ -499,6 +499,10 @@ html:not(.dark) .when-dark {
   }
   .site-pages {
     display: inline-grid;
+  }
+  /* It stands in the menu there. */
+  .site-tools .ld-design {
+    display: none;
   }
 }
 @media (max-width: 380px) {

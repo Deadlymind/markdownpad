@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Courier_Prime, Hanken_Grotesk, Literata } from "next/font/google";
 import type { ReactNode } from "react";
 import { Shell } from "@/components/site/shell";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import { LanguageRuntime } from "./language";
@@ -38,6 +39,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${literata.variable} ${courier.variable} ${hanken.variable}`}>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <a className="skip" href="#content">

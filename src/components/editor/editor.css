@@ -1608,6 +1608,10 @@ html[dir="rtl"] .sides {
     min-width: 40px;
     height: 44px;
   }
+  /* It stands in the menu there. */
+  .desk-tools .ld-design {
+    display: none;
+  }
   .toolbar {
     display: none;
   }

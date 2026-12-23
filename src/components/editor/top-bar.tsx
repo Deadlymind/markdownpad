@@ -1,8 +1,9 @@
 "use client";
 
-import { Ellipsis, PanelLeft } from "lucide-react";
+import { Menu as MenuIcon, PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { t } from "@/i18n";
 import { LoadoutButton } from "@/kit";
 import type { Doc } from "@/lib/storage/doc-store";
@@ -31,6 +32,7 @@ export function TopBar({ doc }: { doc?: Doc }) {
       {narrow ? null : <WideTools />}
       <div className="desk-tools">
         {narrow ? null : <SettingsPanel />}
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         {narrow ? <MorePanel /> : null}
@@ -77,12 +79,13 @@ function WideTools() {
 function MorePanel() {
   useLocale();
   return (
-    <Menu panel label={t("More")} tip={t("More")} align="end" className="icon" menuClass="settings" face={<Ellipsis size={22} aria-hidden="true" />}>
+    <Menu panel label={t("Menu")} tip={t("Menu")} align="end" className="icon" menuClass="settings" face={<MenuIcon size={21} aria-hidden="true" />}>
       <FindItem />
       <MenuLine />
       <SettingsForm />
       <MenuLine />
       <HelpItems />
+      <DesignSwitch here="new" row className="menu-item" />
     </Menu>
   );
 }

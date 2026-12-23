@@ -52,10 +52,15 @@ export const PREVIEW_THEMES: { value: PreviewTheme; label: string; hint: string 
 /** Sizes of the typed text, in pixels. */
 export const SIZES = { min: 13, max: 28 } as const;
 
-const KEY = "markdownpad:settings";
+const KEY = "markdownpad:preferences";
 /**
- * Raised when stored settings mean something else than before. The source used to be set in a
- * typeface that looks larger at the same size, so sizes from before version 2 go up by three steps.
+ * Where the classic design keeps its settings. This one only reads there, until someone has set
+ * something here. While it was the only design it kept its own in the same place, marked as version 2.
+ */
+const CLASSIC = "markdownpad:settings";
+/**
+ * Raised when stored settings mean something else than before. The classic design sets the source in a
+ * typeface that looks larger at the same size, so sizes without this mark go up by three steps.
  */
 const VERSION = 2;
 
@@ -67,14 +72,19 @@ function isOneOf<T extends string>(value: unknown, options: readonly T[]): value
 export function validateSettings(raw: unknown): Settings {
   const s = { ...DEFAULT_SETTINGS };
   if (!raw || typeof raw !== "object") return s;
-  const r = raw as Record<string, unknown>;
+  const r = { ...raw } as Record<string, unknown>;
+  // The classic design stores all of its settings as soon as one is changed. What it begins with is nobody's choice.
+  if (r.version !== VERSION) {
+    if (r.previewTheme === "github") delete r.previewTheme;
+    if (r.sidebarOpen === true) delete r.sidebarOpen;
+  }
   if (isOneOf(r.viewMode, ["editor", "split", "preview", "slides"] as const)) s.viewMode = r.viewMode;
   if (isOneOf(r.previewTheme, ["serif", "github", "compact"] as const)) s.previewTheme = r.previewTheme;
   if (isOneOf(r.sidebarTab, ["documents", "outline", "versions"] as const)) s.sidebarTab = r.sidebarTab;
   for (const key of ["syncScroll", "math", "mermaid", "convertPaste", "spellcheck", "sidebarOpen", "focusParagraph", "typewriter", "quiet"] as const) {
     if (typeof r[key] === "boolean") s[key] = r[key];
   }
-  // The distraction-free view used to be a view of its own.
+  // In the classic design the text alone is a view of its own.
   if (r.viewMode === "focus") {
     s.viewMode = "editor";
     s.quiet = true;
@@ -101,7 +111,7 @@ class SettingsStore {
     if (!this.loaded) {
       this.loaded = true;
       try {
-        const raw = localStorage.getItem(KEY);
+        const raw = localStorage.getItem(KEY) ?? localStorage.getItem(CLASSIC);
         if (raw) this.state = validateSettings(JSON.parse(raw));
       } catch {
         // Unreadable settings are ignored.

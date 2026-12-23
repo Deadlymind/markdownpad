@@ -60,6 +60,7 @@ export function Workspace() {
         clashed();
       },
       stayed: ({ title }) => toast(t("“{title}” was deleted in another tab", { title }), { id: "stayed", description: "It stays here, because you are writing in it." }),
+      replaced: (mine) => void history.keep(mine, "before", mine.updatedAt).catch(() => undefined),
     });
     suggestions.onOther(({ id }) => {
       if (id === "toc") return contents;

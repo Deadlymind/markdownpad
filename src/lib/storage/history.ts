@@ -61,11 +61,17 @@ export class HistoryStore {
   readonly shown = new Cell<{ doc: string; versions: readonly Version[] }>({ doc: "", versions: [] });
   /** One after the other, so that two changes at once cannot keep the same text twice. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** Looks after the pictures of a text that is kept. */
+  private hold: (content: string) => Promise<unknown> = () => Promise.resolve();
 
   private next<T>(job: () => Promise<T>): Promise<T> {
     const done = this.queue.then(job);
     this.queue = done.catch(() => undefined);
     return done;
+  }
+
+  onKept(hold: (content: string) => Promise<unknown>): void {
+    this.hold = hold;
   }
 
   private async list(doc: string): Promise<Version[]> {
@@ -95,6 +101,7 @@ export class HistoryStore {
       if (doc.content.trim() === "" || versions[0]?.content === doc.content) return false;
       const version: Version = { id: newId(), doc: doc.id, at, title: doc.title, content: doc.content, reason };
       await this.db.put("versions", version);
+      await this.hold(version.content).catch(() => undefined);
       await this.db.delete("versions", ...outdated([version, ...versions], Date.now()).map(({ id }) => id));
       await this.refresh(doc.id);
       return true;

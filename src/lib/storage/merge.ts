@@ -28,6 +28,15 @@ export function together(base: string, mine: string, theirs: string): string | n
   return base.slice(0, first.from) + first.came + between + gap + second.came + base.slice(second.from + second.gone.length);
 }
 
+/** How many letters have to change to make one text of the other. */
+export function distance(from: StoredDoc, to: StoredDoc): number {
+  const { gone, came } = changeBetween(from.content, to.content);
+  return gone.length + came.length;
+}
+
+/** Whether words of the first text are missing in the second. */
+export const takesAway = (from: StoredDoc, to: StoredDoc): boolean => changeBetween(from.content, to.content).gone.trim() !== "";
+
 export type Merged = {
   doc: StoredDoc;
   /** True when the text of the other page did not go into it. */

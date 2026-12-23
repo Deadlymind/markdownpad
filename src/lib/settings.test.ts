@@ -13,10 +13,18 @@ describe("validateSettings", () => {
     expect(validateSettings({ splitRatio: -1 }).splitRatio).toBe(0.2);
   });
 
-  it("carries over what an earlier version stored", () => {
-    // 14 px in the old typeface looked like 17 px in the new one, and distraction-free was a view.
-    expect(validateSettings({ viewMode: "focus", editorFontSize: 14, previewTheme: "github" })).toMatchObject({ viewMode: "editor", quiet: true, editorFontSize: 17, previewTheme: "github" });
+  it("takes over what someone has chosen in the classic design", () => {
+    // 14 px in its typeface look like 17 px in this one, and distraction-free is a view there.
+    expect(validateSettings({ viewMode: "focus", editorFontSize: 14, previewTheme: "compact" })).toMatchObject({ viewMode: "editor", quiet: true, editorFontSize: 17, previewTheme: "compact" });
     expect(validateSettings({ version: 2, editorFontSize: 14 }).editorFontSize).toBe(14);
+  });
+
+  it("does not take what the classic design begins with for a choice", () => {
+    const classic = { viewMode: "split", previewTheme: "github", syncScroll: true, math: true, mermaid: true, convertPaste: true, spellcheck: false, sidebarOpen: true, sidebarTab: "documents", splitRatio: 0.5, editorFontSize: 14 };
+    expect(validateSettings(classic)).toEqual(DEFAULT_SETTINGS);
+    expect(validateSettings({ ...classic, math: false, sidebarOpen: false })).toEqual({ ...DEFAULT_SETTINGS, math: false });
+    // From this design they are.
+    expect(validateSettings({ version: 2, previewTheme: "github", sidebarOpen: true })).toMatchObject({ previewTheme: "github", sidebarOpen: true });
   });
 
   it("keeps the text at a size that can be read", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StoredDoc } from "./db";
 import type { Left } from "./last";
-import { merge, settle, together } from "./merge";
+import { distance, merge, settle, takesAway, together } from "./merge";
 
 const doc = (content: string, updatedAt: number, more: Partial<StoredDoc> = {}): StoredDoc => ({ id: "d", title: "T", autoTitle: false, sample: false, content, createdAt: 1, updatedAt, ...more });
 
@@ -61,6 +61,25 @@ describe("merge", () => {
     // Nobody knows what they have started from.
     expect(merge(undefined, doc("a", 20), doc("b", 30), 40).lost).toBe(true);
     expect(merge(undefined, doc("a", 20), doc("a", 30), 40).lost).toBe(false);
+  });
+});
+
+describe("a tab with the classic design, which writes over whatever is stored", () => {
+  it("shows by its text which state it has begun with", () => {
+    const begun = doc("Dear reader,\n", 10);
+    const here = doc("Dear reader,\nall of this was written here.\n", 20);
+    const there = doc("Dear reader,\nhello.\n", 30);
+    expect(distance(begun, there)).toBe(7);
+    expect(distance(here, there)).toBeGreaterThan(7);
+    expect(merge(begun, here, there, 40)).toMatchObject({ doc: { content: "Dear reader,\nhello.\nall of this was written here.\n" }, lost: false });
+  });
+
+  it("is only noticed when words go", () => {
+    expect(takesAway(doc("one two", 1), doc("one two three", 2))).toBe(false);
+    expect(takesAway(doc("one two", 1), doc("one two\n\n", 2))).toBe(false);
+    expect(takesAway(doc("one  two", 1), doc("one two", 2))).toBe(false);
+    expect(takesAway(doc("one two", 1), doc("one", 2))).toBe(true);
+    expect(takesAway(doc("one two", 1), doc("one 2", 2))).toBe(true);
   });
 });
 

@@ -4,7 +4,7 @@ import { deriveTitle } from "@/lib/title";
 import { type Library, newId, openLibrary, type StoredDoc } from "./db";
 import { ImageStore } from "./images";
 import { type Found, LastWords } from "./last";
-import { merge, same, settle } from "./merge";
+import { distance, merge, same, settle, takesAway } from "./merge";
 
 export type Doc = StoredDoc;
 
@@ -30,7 +30,8 @@ type Word =
   /** Two texts did not go together. The one of the page that hears this may be among the versions now. */
   | { kind: "clash"; id: string }
   /** Everything is about to be cleared, and then: it has been. */
-  | { kind: "clearing" | "cleared" };
+  | { kind: "clearing" }
+  | { kind: "cleared" };
 
 /** What becomes of a document that more than one page holds. */
 export type News = {
@@ -40,6 +41,8 @@ export type News = {
   clashed: (id: string) => void;
   /** Deleted elsewhere, and still here because someone is writing in it. */
   stayed: (doc: Doc) => void;
+  /** The text that was here has made way for one that somebody else has stored without a word, as the classic design does. */
+  replaced: (doc: Doc) => void;
 };
 
 const CHANNEL = "markdownpad";
@@ -54,6 +57,8 @@ const AGAIN_AT_LATEST = 60_000;
 const TURNS = 8;
 /** A page that was only sent to the background saves by itself. This long the others leave its words alone. */
 const PATIENCE = 700;
+/** The classic design stores a change as long as this after the last key. */
+const MOMENT = 1000;
 /** How long the pages take at most to hear that everything is being cleared, and how long they wait for it. */
 const HEARING = 200;
 const CLEARING = 10_000;
@@ -77,6 +82,8 @@ export class DocStore {
   private readonly db: Library = openLibrary();
   /** Every document as the database is known to hold it. */
   private readonly stored = new Map<string, Doc>();
+  /** Every document as a tab with the classic design may still have it: as it was when this page opened, or as it was last stored there. */
+  private readonly beside = new Map<string, Doc>();
   /** The documents that are not stored as they are here. One that is not here any more is to be deleted. */
   private readonly dirty = new Set<string>();
   /** Those that are on their way into the database at this moment. */
@@ -97,7 +104,7 @@ export class DocStore {
   private leaving = false;
   /** Everything is being cleared, so nothing is written. */
   private halted = false;
-  private news: News = { clash: () => Promise.reject(new Error("Nobody keeps versions")), clashed: () => undefined, stayed: () => undefined };
+  private news: News = { clash: () => Promise.reject(new Error("Nobody keeps versions")), clashed: () => undefined, stayed: () => undefined, replaced: () => undefined };
   readonly images = new ImageStore(this.db);
 
   subscribe = (listener: () => void): (() => void) => {
@@ -153,8 +160,9 @@ export class DocStore {
 
     window.addEventListener("pagehide", () => this.leave());
     window.addEventListener("pageshow", () => this.comeBack());
-    // Whoever goes over to another window may write in the same document there.
+    // Whoever goes over to another window may write in the same document there, and come back.
     window.addEventListener("blur", () => void this.flush());
+    window.addEventListener("focus", () => this.comeBack());
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") this.leave();
       else this.comeBack();
@@ -163,13 +171,19 @@ export class DocStore {
       this.channel = new BroadcastChannel(CHANNEL);
       this.channel.onmessage = (event: MessageEvent<Word>) => void this.hear(event.data).catch(() => undefined);
     }
+    // Someone who comes from the classic design has left a tab behind that stores its last words only now.
+    if (this.db.persistent) setTimeout(() => void this.next(() => this.lookAround()).catch(() => undefined), MOMENT);
   }
 
   /** Every document there is. On a first visit that is the sample. */
   private async read(): Promise<Doc[]> {
     const docs = sorted(await this.db.all<Doc>("docs"));
     this.stored.clear();
-    for (const doc of docs) this.stored.set(doc.id, doc);
+    this.beside.clear();
+    for (const doc of docs) {
+      this.stored.set(doc.id, doc);
+      this.beside.set(doc.id, doc);
+    }
     if (docs.length > 0) return docs.map((doc) => (isOldSample(doc) ? { ...doc, sample: true } : doc));
     const welcome = await this.makeSample();
     await this.db.put("docs", welcome);
@@ -208,21 +222,22 @@ export class DocStore {
       setTimeout(() => void this.next(() => this.pickUp()).catch(() => undefined), PATIENCE);
       return;
     }
-    await this.next(() => this.look(word.id));
+    await this.next(() => this.look(word.id, true));
     if (word.kind === "clash" && this.get(word.id)) this.news.clashed(word.id);
   }
 
-  /** Looks at a document in the database again, because another page may have changed it. */
-  private async look(id: string): Promise<void> {
+  /** Looks at a document in the database again, because another page may have changed it. It has `told` so, or perhaps it has not. */
+  private async look(id: string, told = false): Promise<void> {
     const there = await this.db.get<Doc>("docs", id);
     const known = this.stored.get(id);
     if (there) {
-      if (!known || !same(there, known)) await this.take(there);
+      if (!known || !same(there, known)) await this.take(there, told);
       return;
     }
     // One that was never stored has not been deleted either.
     if (!known) return;
     this.stored.delete(id);
+    this.beside.delete(id);
     const mine = this.get(id);
     if (!mine) return;
     if (!this.dirty.has(id)) this.drop(id);
@@ -232,21 +247,39 @@ export class DocStore {
     }
   }
 
+  /** Looks at everything again that may have changed without a word: the document that is open, and what was made or deleted elsewhere. */
+  private async lookAround(): Promise<void> {
+    const there = new Set(await this.db.keys("docs"));
+    const unsure = new Set([...there].filter((id) => !this.stored.has(id)));
+    for (const id of this.stored.keys()) if (!there.has(id)) unsure.add(id);
+    if (this.state.activeId) unsure.add(this.state.activeId);
+    for (const id of unsure) await this.look(id);
+  }
+
   /** Takes in what another page has stored. What is not saved here yet goes together with it. Done when neither text can get lost. */
-  private async take(theirs: Doc): Promise<void> {
+  private async take(theirs: Doc, told: boolean): Promise<void> {
     const { id } = theirs;
-    const base = this.stored.get(id);
+    const known = this.stored.get(id);
     const mine = this.get(id);
+    const beside = told ? undefined : this.beside.get(id);
+    // A tab with the classic design writes over whatever is stored, in the text it has. What it has changed shows against that one.
+    const base = beside && known && distance(beside, theirs) < distance(known, theirs) ? beside : known;
     this.stored.set(id, theirs);
+    if (!told) this.beside.set(id, theirs);
     if (!this.dirty.has(id)) {
-      this.put(theirs);
-      return;
+      if (base === known || !mine) {
+        this.put(theirs);
+        if (!told && mine && takesAway(mine, theirs)) this.news.replaced(mine);
+        return;
+      }
+      this.schedule(id);
     }
     // Deleted here a moment ago. That counts.
     if (!mine) return;
     const { doc, lost } = merge(base, mine, theirs);
     this.put(doc);
     if (lost) await this.setAside(theirs);
+    else if (!told && takesAway(mine, doc)) this.news.replaced(mine);
   }
 
   private async setAside(doc: Doc): Promise<void> {
@@ -288,9 +321,8 @@ export class DocStore {
   /** Another page may have written in the meantime without being heard here. */
   private comeBack(): void {
     this.leaving = false;
-    const { activeId, failing } = this.state;
-    if (activeId && this.db.persistent) void this.next(() => this.look(activeId)).catch(() => undefined);
-    if (failing) void this.flush();
+    if (this.db.persistent) void this.next(() => this.lookAround()).catch(() => undefined);
+    if (this.state.failing) void this.flush();
   }
 
   /** What the pages have left behind for this document is in it now, and that is safe. */
@@ -372,6 +404,7 @@ export class DocStore {
     } catch {
       // Not being able to remember the open document is harmless.
     }
+    if (this.db.persistent) void this.next(() => this.look(id)).catch(() => undefined);
   }
 
   private wait(time: number): void {
@@ -457,10 +490,11 @@ export class DocStore {
     }
     for (const id of gone) {
       this.stored.delete(id);
+      this.beside.delete(id);
       if (!this.dirty.has(id)) this.last.dropAll(id);
       this.tell({ kind: "removed", id });
     }
-    for (const theirs of others) await this.take(theirs);
+    for (const theirs of others) await this.take(theirs, false);
     return again;
   }
 
@@ -614,6 +648,7 @@ export class DocStore {
       await others();
       this.dirty.clear();
       this.stored.clear();
+      this.beside.clear();
       this.found = [];
       this.guard(false);
       this.starting = null;
