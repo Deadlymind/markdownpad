@@ -150,6 +150,7 @@ src/
       db.ts               IndexedDB wrapper with an in-memory fallback
       doc-store.ts        Documents: autosave, rename, duplicate, delete and restore
       images.ts           Embedded images
+      bare.ts             Takes the camera's notes, such as the place, out of a picture file
     settings.ts           Saved preferences
 scripts/
   make-assets.mjs         Generates the Open Graph image
@@ -168,7 +169,7 @@ The editor is a plain `<textarea>`, which keeps native spell check, IME input, m
 
 ## Privacy
 
-Nothing a user writes, opens or pastes is sent anywhere. The app is static HTML, CSS and JavaScript. Documents and embedded images are stored in the browser's IndexedDB; the theme, the editor preferences and the id of the last open document are stored in `localStorage`. Exports are generated as local downloads or handed to the browser's own print dialog. Clearing site data for the page removes everything.
+Nothing a user writes, opens or pastes is sent anywhere. The app is static HTML, CSS and JavaScript. Documents and embedded images are stored in the browser's IndexedDB; the theme, the editor preferences and the id of the last open document are stored in `localStorage`. Exports are generated as local downloads or handed to the browser's own print dialog. Clearing site data for the page removes everything. What a camera or a program wrote into a picture, such as the place, the time and the name of the phone, is taken out before it is stored or exported, without touching a pixel.
 
 ## Limitations
 
