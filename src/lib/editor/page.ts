@@ -1,32 +1,20 @@
 import { Cell } from "@/lib/cell";
 import { directionOf } from "@/lib/direction";
-import { type Heading, loadHighlighter, renderMarkdown } from "@/lib/markdown/engine";
-import { enhance } from "@/lib/markdown/enhance";
-import { patch } from "@/lib/markdown/patch";
-import { sanitizeHtml } from "@/lib/markdown/sanitize";
+import type { Heading } from "@/lib/markdown/engine";
 import type { PreviewTheme } from "@/lib/settings";
 import type { ImageStore } from "@/lib/storage/images";
 
+type Press = typeof import("./press");
+
 export type Wish = { doc: string; text: string; language: string; look: PreviewTheme; dark: boolean; math: boolean; mermaid: boolean };
 
+/** How long the page waits for the next key. A heavy page waits longer, in proportion to the time it takes. */
 const SHORTEST = 30;
-const LONGEST = 500;
-/** Whoever types without a pause sees the page follow after this time at the latest. */
+const LONGEST = 1500;
+/** Whoever types without a pause sees the page follow after this time at the latest, or after ten times what it takes. */
 const PATIENCE = 1500;
 /** Blocks that scroll sideways when they are too wide, and then have to be reachable by keyboard. */
 const WIDE = "pre, table, .md-math-block, .md-mermaid";
-
-/** The place inside the document that a link leads to, or null for every other link. */
-export function insideLink(target: Element): string | null {
-  const href = target.closest("a")?.getAttribute("href");
-  if (!href?.startsWith("#")) return null;
-  try {
-    return decodeURIComponent(href.slice(1));
-  } catch {
-    // Not written the way addresses are: taken as it stands.
-    return href.slice(1);
-  }
-}
 
 /** The printed side of the editor: sets the page anew a moment after the text has changed. */
 export class PageView {
@@ -35,10 +23,14 @@ export class PageView {
   readonly moved = new Cell(0);
   /** The chapter that has gone out at the top, null while the beginning is in sight, "" where there are no chapters. */
   readonly chapter = new Cell<string | null>(null);
+  /** True when what makes the page could not be fetched. */
+  readonly missing = new Cell(false);
 
   private readonly images: ImageStore;
   private body: HTMLElement | null = null;
   private frame: HTMLElement | null = null;
+  private press: Press | null = null;
+  private coming = false;
   private wish: Wish | null = null;
   private shown: Wish | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,6 +74,29 @@ export class PageView {
     return this.body;
   }
 
+  /** Fetches what makes the page. Nobody has to wait for it to write. */
+  prepare(): void {
+    if (this.press || this.coming) return;
+    this.coming = true;
+    import("./press").then(
+      (press) => {
+        this.press = press;
+        this.missing.set(false);
+        this.set();
+      },
+      () => {
+        this.coming = false;
+        this.missing.set(true);
+      },
+    );
+  }
+
+  /** The headings of a text as it is at this moment. The page may still be behind it. */
+  headingsOf(text: string): Heading[] | null {
+    const { press, wish } = this;
+    return press && wish ? press.renderMarkdown(text, wish).headings : null;
+  }
+
   /** Asks for a page. Another document, or another look, comes at once; typing is given a moment. */
   show(wish: Wish): void {
     const before = this.wish;
@@ -94,16 +109,20 @@ export class PageView {
     this.since ??= now;
     const pause = Math.min(LONGEST, Math.max(SHORTEST, this.took * 4));
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.set(), Math.max(0, Math.min(pause, this.since + PATIENCE - now)));
+    this.timer = setTimeout(() => this.set(), Math.max(0, Math.min(pause, this.since + Math.max(PATIENCE, this.took * 10) - now)));
   }
 
   private set(): void {
-    const { wish, body } = this;
+    const { wish, body, press } = this;
     clearTimeout(this.timer);
     this.since = null;
     if (!wish) return;
+    if (!press) {
+      this.prepare();
+      return;
+    }
     const start = performance.now();
-    const result = renderMarkdown(wish.text, { math: wish.math, mermaid: wish.mermaid });
+    const result = press.renderMarkdown(wish.text, wish);
     this.headings.set(result.headings);
     if (body) {
       const { shown } = this;
@@ -111,12 +130,12 @@ export class PageView {
       const fresh = !shown || shown.doc !== wish.doc || shown.dark !== wish.dark || shown.look !== wish.look || shown.language !== wish.language;
       this.shown = wish;
       const held = this.stops(body).findIndex((stop) => stop === document.activeElement);
-      patch(body, sanitizeHtml(result.html), fresh);
+      press.patch(body, press.sanitizeHtml(result.html), fresh);
       // Whoever ticks a box by keyboard stays at that box.
       if (held !== -1 && !body.contains(document.activeElement)) this.stops(body)[held]?.focus({ preventScroll: true });
       body.dir = directionOf(wish.text, document.documentElement.dir === "rtl" ? "rtl" : "ltr");
       const round = ++this.round;
-      void enhance(body, { images: this.images, imageMode: "object", mathOutput: "htmlAndMathml", look: wish.look, dark: wish.dark, interactive: true }).then(() => {
+      void press.enhance(body, { images: this.images, imageMode: "object", mathOutput: "htmlAndMathml", look: wish.look, dark: wish.dark, interactive: true }).then(() => {
         if (round === this.round) this.settle();
       });
       if (fresh && shown?.doc !== wish.doc && this.frame) this.frame.scrollTop = 0;
@@ -124,7 +143,7 @@ export class PageView {
     }
     this.took = performance.now() - start;
     if (result.needsHighlighter)
-      void loadHighlighter().then(
+      void press.loadHighlighter().then(
         () => this.set(),
         () => undefined,
       );
@@ -136,12 +155,12 @@ export class PageView {
   }
 
   private settle(): void {
-    for (const block of this.body?.querySelectorAll<HTMLElement>(WIDE) ?? []) {
-      const wide = block.scrollWidth > block.clientWidth + 1;
-      if (wide !== (block.tabIndex === 0)) {
-        if (wide) block.tabIndex = 0;
-        else block.removeAttribute("tabindex");
-      }
+    // Measured all at once, because every change in between would make the browser lay out the page again.
+    const measured = [...(this.body?.querySelectorAll<HTMLElement>(WIDE) ?? [])].map((block) => ({ block, wide: block.scrollWidth > block.clientWidth + 1 }));
+    for (const { block, wide } of measured) {
+      if (wide === (block.tabIndex === 0)) continue;
+      if (wide) block.tabIndex = 0;
+      else block.removeAttribute("tabindex");
     }
     this.moved.set(this.moved.get() + 1);
     this.place();

@@ -20,7 +20,7 @@ export class Suggestions {
     this.writer = writer;
   }
 
-  onOther(other: (block: Block) => ((state: EditorState) => Edit) | null): void {
+  onOther(other: (block: Block) => ((state: EditorState) => Edit | null) | null): void {
     this.other = other;
   }
 

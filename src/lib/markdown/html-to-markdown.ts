@@ -1,6 +1,13 @@
 import type TurndownService from "turndown";
+import { FORMULA, tidy } from "./pasted";
 
 let service: Promise<TurndownService> | null = null;
+
+/** Turndown knows `left`, `center` and `right` as an attribute only. */
+function ruleBelow(cell: HTMLTableCellElement): string {
+  const align = cell.align || cell.style.textAlign;
+  return align === "center" ? ":---:" : align === "right" ? "---:" : align === "left" ? ":---" : "---";
+}
 
 async function make(): Promise<TurndownService> {
   const [turndown, gfm] = await Promise.all([import("turndown"), import("turndown-plugin-gfm")]);
@@ -13,7 +20,16 @@ async function make(): Promise<TurndownService> {
     strongDelimiter: "**",
     linkStyle: "inlined",
   });
-  td.use(gfm.gfm);
+  td.use([gfm.highlightedCodeBlock, gfm.taskListItems]);
+
+  // In a text, "<div>" and "&nbsp;" are words, and would vanish from the page as markup. Addresses keep their signs.
+  const escape = td.escape.bind(td);
+  td.escape = (text) =>
+    text
+      .split(/(\bhttps?:\/\/[^\s<>]+)/i)
+      .map((part, index) => (index % 2 ? part : escape(part).replace(/<(?=[a-z/!?])|&(?=#?\w+;)/gi, "\\$&")))
+      .join("");
+
   // Turndown pads list markers to four columns ("-   item"); one space reads better and nests
   // by the width of the marker, which is what the editor's own list commands produce.
   td.addRule("compactListItem", {
@@ -33,6 +49,25 @@ async function make(): Promise<TurndownService> {
       return marker + body + (node.nextSibling && !/\n$/.test(body) ? "\n" : "");
     },
   });
+  td.addRule("struck", { filter: (node) => /^(?:DEL|S|STRIKE)$/.test(node.nodeName), replacement: (content) => `~~${content}~~` });
+  // Markdown has no signs of its own for these, and takes the elements as they are.
+  td.addRule("small", { filter: ["sup", "sub", "kbd", "mark"], replacement: (content, node) => `<${node.nodeName.toLowerCase()}>${content}</${node.nodeName.toLowerCase()}>` });
+
+  td.addRule("formula", { filter: (node) => node.localName === FORMULA, replacement: (_, node) => (node as HTMLElement).dataset.source ?? "" });
+
+  td.addRule("line", { filter: "br", replacement: (_, node) => ((node as HTMLElement).closest("td, th") ? "<br>" : "  \n") });
+  td.addRule("cell", { filter: ["td", "th"], replacement: (content) => ` ${content.trim().replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|")} |` });
+  td.addRule("row", {
+    filter: "tr",
+    replacement(content, node) {
+      const row = node as HTMLTableRowElement;
+      const head = row.closest("table")?.rows[0] === row;
+      return `\n|${content}${head ? `\n|${[...row.cells].map((cell) => ` ${ruleBelow(cell)} |`).join("")}` : ""}`;
+    },
+  });
+  td.addRule("rows", { filter: ["thead", "tbody", "tfoot"], replacement: (content) => content });
+  td.addRule("table", { filter: "table", replacement: (content) => `\n\n${content.trim()}\n\n` });
+
   td.remove(["script", "style", "noscript", "iframe", "object", "embed", "template", "head", "title", "meta", "link"]);
   return td;
 }
@@ -46,44 +81,8 @@ function load(): Promise<TurndownService> {
   return service;
 }
 
-const FORMATTING = /<(?:a|b|strong|i|em|h[1-6]|ul|ol|li|table|img|pre|code|blockquote|del|s|strike|hr)\b/i;
-
-/**
- * Whether clipboard HTML carries formatting worth converting. Plain text copied from a web page
- * usually arrives wrapped in a few `<span>`s; that is pasted as text.
- */
-export function hasRichFormatting(html: string): boolean {
-  return FORMATTING.test(html);
-}
-
 /** Converts pasted HTML or rich text to Markdown. The HTML is parsed inertly; nothing in it runs. */
 export async function htmlToMarkdown(html: string): Promise<string> {
   const td = await load();
-  // Word and Google Docs wrap the real content in comment markers.
-  let fragment = /<!--StartFragment-->([\s\S]*?)<!--EndFragment-->/.exec(html)?.[1] ?? html;
-  // Excel puts the markers inside its <table>, so the fragment is bare rows, which a parser drops.
-  if (/^\s*<(?:col|colgroup|thead|tbody|tr)\b/i.test(fragment)) fragment = `<table>${fragment}</table>`;
-  const parsed = new DOMParser().parseFromString(fragment, "text/html");
-  // Google Docs marks bold with a wrapper that has font-weight: normal; unwrap it so the whole
-  // paste does not turn bold.
-  for (const b of parsed.querySelectorAll<HTMLElement>("b[style*='font-weight:normal'], b[style*='font-weight: normal']")) {
-    b.replaceWith(...b.childNodes);
-  }
-  // Tables copied from Excel, Sheets and Word have no header row markup, and the converter only turns a
-  // table into Markdown when it has one: treat the first row as the header.
-  for (const table of parsed.querySelectorAll("table")) {
-    const first = table.rows[0];
-    if (!first || first.parentElement?.nodeName === "THEAD") continue;
-    const head = parsed.createElement("thead");
-    head.append(first);
-    table.prepend(head);
-  }
-  // A Markdown table cell is one line: Word and Google Docs wrap every cell in <p>, and cells can hold line breaks.
-  for (const cell of Array.from(parsed.querySelectorAll("td, th"))) {
-    for (const block of Array.from(cell.querySelectorAll("p, div, br"))) block.replaceWith(...Array.from(block.childNodes), " ");
-  }
-  return td
-    .turndown(parsed.body)
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return td.turndown(tidy(html)).trim();
 }

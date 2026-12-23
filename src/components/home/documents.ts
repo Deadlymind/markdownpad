@@ -7,7 +7,7 @@ export const heroText = (): string =>
   [
     `# ${t("Plain text becomes a finished page")}`,
     "",
-    t("The signs on the left are **Markdown**. Drag the line across them and they turn into *type*: headings, lists, tables. Click anywhere and keep writing."),
+    t("The signs on the blue side are **Markdown**. Drag the line across them and they turn into *type*: headings, lists, tables. Change any word you like."),
     "",
     "---",
     "",
@@ -18,7 +18,7 @@ export const heroText = (): string =>
     `| ${t("Pipes")} | ${t("between the cells")} | ${t("this table")} |`,
     "",
     `- [x] ${t("Free, without an account, and saved only on this device")}`,
-    `- [ ] ${t("Your turn: click here and write")}`,
+    `- [ ] ${t("Your turn: write something here")}`,
   ].join("\n");
 
 export const formulaText = (): string =>

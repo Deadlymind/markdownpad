@@ -7,36 +7,6 @@ import { finishedSlides, type FinishedSlide } from "./export";
 
 export const STAGE = { width: 1280, height: 720 } as const;
 
-const STEP = 0.04;
-/** Below about a third of its size, type is no longer for reading. */
-const STEPS = 17;
-
-/** The first of `count` steps that fits, found by halving. What fits at one step fits at every later one. */
-export function firstFit(count: number, fits: (step: number) => boolean): number {
-  let low = 0;
-  let high = count - 1;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (fits(middle)) high = middle;
-    else low = middle + 1;
-  }
-  return low;
-}
-
-/** Makes the type on a stage as much smaller as it takes for everything to be on it. */
-export function fitStage(stage: HTMLElement): void {
-  const body = stage.firstElementChild;
-  if (!(body instanceof HTMLElement)) return;
-  const style = getComputedStyle(stage);
-  const room = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  const set = (step: number) => body.style.setProperty("--fit", (1 - step * STEP).toFixed(2));
-  const step = firstFit(STEPS, (one) => {
-    set(one);
-    return body.offsetHeight <= room && body.scrollWidth <= body.clientWidth;
-  });
-  set(step);
-}
-
 export type Look = { theme: PreviewTheme; math: boolean; mermaid: boolean; images: ImageStore };
 
 export const slidesHere = (source: string, look: Look): Promise<FinishedSlide[]> => finishedSlides(source, { ...look, here: true });

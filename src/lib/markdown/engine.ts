@@ -32,7 +32,9 @@ export type Slide = {
   cover: boolean;
 };
 
-type Env = { headings: Heading[]; options: RenderOptions; needsHighlighter: boolean };
+type Env = { headings: Heading[]; options: RenderOptions; needsHighlighter: boolean; footnotes?: { list?: Note[] } };
+/** A footnote as the plugin remembers it. One that is written where it is mentioned (^[like this]) has its words with it, and no count. */
+type Note = { label?: string; count?: number; content?: string; tokens?: Token[] };
 
 // --- Syntax highlighting (loaded on demand) -------------------------------------------------
 
@@ -216,11 +218,49 @@ function annotate(state: StateCore): void {
   }
 }
 
+// --- Footnotes ------------------------------------------------------------------------------
+
+/**
+ * Puts the footnotes at the end of the document. The plugin has a rule of its own for this, which copies
+ * the whole document once for every note: a second and more in a long text. This one walks through it once.
+ */
+function notesLast(state: StateCore): void {
+  const { footnotes } = state.env as Env;
+  if (!footnotes) return;
+  const told = new Map<string, Token[]>();
+  const page: Token[] = [];
+  let into = page;
+  for (const token of state.tokens) {
+    if (token.type === "footnote_reference_open") told.set((token.meta as { label: string }).label, (into = []));
+    else if (token.type === "footnote_reference_close") into = page;
+    else into.push(token);
+  }
+  state.tokens = page;
+  if (!footnotes.list) return;
+  const add = (type: string, tag: string, nesting: 1 | 0 | -1, more: Partial<Token> = {}) => page.push(Object.assign(new state.Token(type, tag, nesting), more));
+  add("footnote_block_open", "", 1);
+  footnotes.list.forEach(({ label, count = 1, content, tokens }, id) => {
+    add("footnote_open", "", 1, { meta: { id, label } });
+    if (tokens) {
+      add("paragraph_open", "p", 1, { block: true });
+      add("inline", "", 0, { children: tokens, content: content ?? "" });
+      add("paragraph_close", "p", -1, { block: true });
+    } else for (const token of told.get(label ?? "") ?? []) page.push(token);
+    // The arrows back stand in the last paragraph, not under it.
+    const last = page.at(-1)?.type === "paragraph_close" ? page.pop() : undefined;
+    for (let subId = 0; subId < Math.max(1, count); subId++) add("footnote_anchor", "", 0, { meta: { id, subId, label } });
+    if (last) page.push(last);
+    add("footnote_close", "", -1);
+  });
+  add("footnote_block_close", "", -1);
+}
+
 // --- The parser -----------------------------------------------------------------------------
 
 function build(math: boolean): MarkdownIt {
   const md = createMarkdownIt({ html: true, linkify: true, breaks: false, typographer: false });
   md.use(footnote);
+  md.core.ruler.at("footnote_tail", notesLast);
   // markdown-it refuses every data: link except a few image types. SVG and AVIF images are added
   // here: an image element never runs scripts, and exported Markdown embeds pictures this way.
   md.validateLink = (url) => {
@@ -240,6 +280,8 @@ function build(math: boolean): MarkdownIt {
   md.renderer.rules.math_inline = (tokens, idx) => `<span class="md-math">${escape(tokens[idx].content)}</span>`;
   md.renderer.rules.math_block = (tokens, idx) => `<div class="md-math md-math-block"${lineAttr(tokens[idx])}>${escape(tokens[idx].content)}</div>\n`;
 
+  // A note has one number, however often it is mentioned.
+  md.renderer.rules.footnote_caption = (tokens, idx) => `[${numberOf(tokens[idx]) + 1}]`;
   // Every note says its own number, because slides do not have them all in one list.
   md.renderer.rules.footnote_open = (tokens, idx) => {
     const number = numberOf(tokens[idx]) + 1;

@@ -94,7 +94,7 @@ export function Documents() {
           {folders.map((folder) => (
             <Folder key={folder} name={folder} docs={docs.filter((doc) => doc.folder === folder)} activeId={activeId} />
           ))}
-          <p className="drawer-note">{persistent ? t("Saved in this browser only. Export anything you want to keep elsewhere.") : t("This browser is blocking storage, so documents will be lost when the tab closes. Export your work.")}</p>
+          <p className="drawer-note">{persistent ? t("Saved in this browser only. Export anything you want to keep elsewhere.") : t("This browser is blocking storage, so documents may be lost when the tab closes. Export your work.")}</p>
           {docs.some(isOwn) ? (
             <div className="docs-end">
               <button type="button" className="plate-button" onClick={() => void leaveAll()}>

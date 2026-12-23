@@ -13,11 +13,11 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can I get an earlier version back?",
-    a: "Yes. While you write, the editor keeps earlier versions of each document on this device: every few minutes at first, then one for each hour and later one for each day. Open Versions to compare one with the text as it is now, word by word, and restore it. Ctrl+S keeps a version at once, and one you have given a name is never thinned out.",
+    a: "Yes. While you write, the editor keeps earlier versions of each document on this device: every few minutes at first, then one for each hour and later one for each day. Open Versions to compare one with the text as it is now, word by word, and restore it. Ctrl+S, or Command+S on a Mac, keeps a version at once, and one you have given a name is never thinned out.",
   },
   {
     q: "Which Markdown syntax is supported?",
-    a: "CommonMark plus the GitHub-flavoured extensions: tables with column alignment, task lists, strikethrough, autolinks and fenced code blocks with syntax highlighting. Footnotes are supported too, and so is a safe subset of inline HTML such as <kbd>, <mark>, <sub>, <sup> and <details>.",
+    a: "CommonMark plus the GitHub-flavoured extensions: tables with column alignment, task lists, strikethrough, autolinks and fenced code blocks with syntax highlighting. Footnotes are supported too, and so is a safe subset of inline HTML such as <kbd>, <mark>, <sub>, <sup> and <details>. The data some programs put at the top of a file (front matter) is shown as a small table while you write, and left out of web pages, slides and PDFs.",
   },
   {
     q: "How do I write maths and diagrams?",
@@ -49,7 +49,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can I paste from Word, Google Docs or a web page?",
-    a: "Yes. Formatted text is converted to Markdown as you paste: headings, bold and italic, links, lists, tables and code. To paste as plain text instead, use Ctrl+Shift+V, or switch the conversion off in the settings menu.",
+    a: "Yes. Formatted text is converted to Markdown as you paste: headings, bold and italic, links, lists, tables and code. To paste as plain text instead, use Ctrl+Shift+V, or Command+Shift+V on a Mac. The settings menu can switch the conversion off for good.",
   },
   {
     q: "Can I open my existing Markdown files?",

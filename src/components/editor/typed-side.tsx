@@ -7,7 +7,7 @@ import { listen } from "@/lib/editor/typing";
 import { settingsStore } from "@/lib/settings";
 import type { Doc } from "@/lib/storage/doc-store";
 import { useLocale } from "@/use-locale";
-import { embedPictures } from "./actions";
+import { embedPictures, fromHtml } from "./actions";
 import { desk, useCell, useSettings } from "./desk";
 import { FindBar } from "./find-bar";
 import { Status } from "./status";
@@ -53,7 +53,7 @@ function Text({ doc }: { doc: Doc }) {
     });
     const detach = writer.attach({ frame: frame.current, area: area.current, sheet: sheet.current, found: found.current }, id, content);
     const offs = [
-      listen(area.current, { writer, suggestions, converts: () => settingsStore.getSnapshot().convertPaste, onPictures: (files) => void embedPictures(files) }),
+      listen(area.current, { writer, suggestions, converts: () => settingsStore.getSnapshot().convertPaste, convert: fromHtml, onPictures: (files) => void embedPictures(files) }),
       writer.caret.watch(() => suggestions.look()),
       // Another tab, another language, an undone deletion: the text can also change from outside.
       store.subscribe(() => {

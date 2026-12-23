@@ -51,7 +51,7 @@ test.describe("the line on the home page", () => {
     const box = hero.getByRole("textbox", { name: "Markdown source" });
     await expect(box).toBeFocused();
     await page.keyboard.type(", like this");
-    await expect(hero.locator(".live-page li").last()).toHaveText("Your turn: click here and write, like this");
+    await expect(hero.locator(".live-page li").last()).toHaveText("Your turn: write something here, like this");
     await page.keyboard.press("Enter");
     await page.keyboard.type("One more for the list");
     await expect(hero.locator(".live-page li")).toHaveCount(3);

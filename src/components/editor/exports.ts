@@ -1,7 +1,6 @@
 import { fileName, save, toast } from "@/kit";
 import { Cell } from "@/lib/cell";
 import { copyRich, copyText } from "@/lib/clipboard";
-import { printHtml, renderDocumentHtml, richText, slidesHtml, standaloneHtml } from "@/lib/markdown/export";
 import { exportMarkdown } from "@/lib/markdown/pictures";
 import { settingsStore } from "@/lib/settings";
 import { type Doc, isOwn } from "@/lib/storage/doc-store";
@@ -19,23 +18,31 @@ const options = () => {
   return { theme: previewTheme, math, mermaid, images: desk.store.images };
 };
 
+class OutOfReach extends Error {}
+
+/** What makes files out of a document. It comes with the first one that is wanted. */
+const tools = () =>
+  import("@/lib/markdown/export").catch(() => {
+    throw new OutOfReach();
+  });
+
 const file = (content: string, type: string, name: string) => save(new Blob([content], { type: `${type};charset=utf-8` }), name);
 
 const ways: Record<Way, (doc: Doc) => Promise<void>> = {
   markdown: async ({ title, content }) => file(await exportMarkdown(content, desk.store.images), "text/markdown", fileName(title, "md")),
-  html: async ({ title, content }) => file(await standaloneHtml(title, content, options()), "text/html", fileName(title, "html")),
-  slides: async ({ title, content }) => file(await slidesHtml(title, content, options()), "text/html", fileName(title, "slides.html")),
+  html: async ({ title, content }) => file(await (await tools()).standaloneHtml(title, content, options()), "text/html", fileName(title, "html")),
+  slides: async ({ title, content }) => file(await (await tools()).slidesHtml(title, content, options()), "text/html", fileName(title, "slides.html")),
   print: async ({ title, content }) => {
-    const html = await standaloneHtml(title, content, options());
+    const { printDocument } = await tools();
     toast("Choose “Save as PDF” as the printer", { id: "print", description: "The document is laid out for paper, without the editor around it." });
-    await printHtml(html, title);
+    await printDocument(title, content, options());
   },
   rich: async ({ content }) => {
-    await copyRich(richText(content, options()));
+    await copyRich(tools().then(({ richText }) => richText(content, options())));
     toast.success("Copied as rich text", { id: "copied", description: "Paste it into an email or a document." });
   },
   source: async ({ content }) => {
-    await copyText(renderDocumentHtml(content, options()));
+    await copyText(tools().then(({ renderDocumentHtml }) => renderDocumentHtml(content, options())));
     toast.success("HTML copied", { id: "copied" });
   },
   plain: async ({ content }) => {
@@ -45,7 +52,8 @@ const ways: Record<Way, (doc: Doc) => Promise<void>> = {
 };
 
 /** What can be done when it goes wrong, for each kind of leaving. */
-const advice = (way: Way | "all"): string => {
+const advice = (way: Way | "all", error: unknown): string => {
+  if (error instanceof OutOfReach) return "Check your connection and try again. Your text is still here.";
   if (way === "print") return "Printing failed";
   if (way === "rich" || way === "source" || way === "plain") return "The browser blocked access to the clipboard";
   return "Your text is still here. Try again, or export it as Markdown.";
@@ -56,8 +64,8 @@ async function attempt(way: Way | "all", work: () => Promise<void>): Promise<voi
   making.set(way);
   try {
     await work();
-  } catch {
-    toast.error("That did not work", { description: advice(way) });
+  } catch (error) {
+    toast.error("That did not work", { description: advice(way, error) });
   } finally {
     making.set(null);
   }

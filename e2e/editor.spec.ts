@@ -560,11 +560,32 @@ test("works where the browser keeps nothing, and says so", async ({ page, contex
     void dialog.accept();
   });
   await page.reload();
-  await expect(typed(page)).toHaveValue(/^# Minutes of the punctuation committee/);
+  // The last words have been noted in the other place where a page may keep something.
+  await expect(typed(page)).toHaveValue("# Passing through\n");
   expect(questions).toEqual(["beforeunload"]);
-  await page.reload();
-  expect(questions).toHaveLength(1);
   expect(problems).toEqual([]);
+
+  // Not even there.
+  const bare = await context.newPage();
+  await bare.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", { get: () => undefined });
+    const denied = () => {
+      throw new DOMException("Access is denied for this document.", "SecurityError");
+    };
+    Object.defineProperty(window, "localStorage", { get: denied });
+  });
+  const lost = await openEditor(bare);
+  await lost.click();
+  await lost.fill("# Nowhere\n");
+  await expect(printed(bare).getByRole("heading", { level: 1 })).toHaveText("Nowhere");
+  const asked: string[] = [];
+  bare.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+  await bare.reload();
+  await expect(typed(bare)).toHaveValue(/^# Minutes of the punctuation committee/);
+  expect(asked).toEqual(["beforeunload"]);
 });
 
 test("keeps the last word of someone who leaves in the middle of it", async ({ page }) => {

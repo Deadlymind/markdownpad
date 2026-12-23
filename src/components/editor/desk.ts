@@ -44,7 +44,7 @@ export const desk = {
   finder: new Finder(writer),
   suggestions: new Suggestions(writer),
   /** Words, characters and minutes, counted a moment after the last key. */
-  stats: new Cell<TextStats>(computeStats("", "en")),
+  stats: new Cell<TextStats>(computeStats("")),
   /** The drawer, where it lies over the text instead of beside it. */
   drawer: new Cell(false),
   /** The earlier version that is held against the text. */

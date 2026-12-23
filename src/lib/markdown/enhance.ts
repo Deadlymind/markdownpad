@@ -1,4 +1,5 @@
 import { locale, t } from "@/i18n";
+import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
 import type { ImageStore } from "@/lib/storage/images";
 import { ATTACHMENT_SCHEME } from "@/lib/storage/images";
@@ -80,14 +81,14 @@ const diagramColours = (dark: boolean) =>
     ? { darkMode: true, background: "#16272f", primaryColor: "#1f3a46", primaryTextColor: "#e4eff3", primaryBorderColor: "#6cc7e6", lineColor: "#a2b8c2", textColor: "#e4eff3", secondaryColor: "#1b323d", tertiaryColor: "#16272f", edgeLabelBackground: "#16272f", noteBkgColor: "#1b323d", noteTextColor: "#e4eff3", noteBorderColor: "#35505d" }
     : { darkMode: false, background: "#ffffff", primaryColor: "#e6f3f8", primaryTextColor: "#16242b", primaryBorderColor: "#00729c", lineColor: "#16242b", textColor: "#16242b", secondaryColor: "#f4fafc", tertiaryColor: "#ffffff", edgeLabelBackground: "#ffffff", noteBkgColor: "#eff6f9", noteTextColor: "#16242b", noteBorderColor: "#c3d5dd" };
 
+/** What is wrong with a formula, from what the typesetter says about it. */
 function formulaError(message: string): string {
-  const label = t("Could not typeset this formula");
-  if (locale() === "en") return message ? label + " — " + message : label;
-  const position = /at position (\d+)/i.exec(message)?.[1];
-  const command = /undefined control sequence:\s*(\\[a-zA-Z]+)/i.exec(message)?.[1];
+  const command = /undefined control sequence:\s*(\\(?:[a-zA-Z]+|.))/i.exec(message)?.[1];
   if (command) return t("Unknown command {command}", { command });
-  if (position) return label + " — " + t("Check the syntax at position {position}.", { position: Number(position).toLocaleString(locale()) });
-  return label;
+  const label = t("Could not typeset this formula");
+  const position = /at position (\d+)/i.exec(message)?.[1];
+  if (position) return `${label} — ${t("Check the syntax at position {position}.", { position: Number(position).toLocaleString(locale()) })}`;
+  return /at end of input/i.test(message) ? `${label} — ${t("Something is missing at the end, such as a closing brace.")}` : label;
 }
 
 function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOptions["mathOutput"]): string {
@@ -97,8 +98,7 @@ function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOp
     try {
       html = engine.renderToString(tex, { displayMode: display, output, throwOnError: false, strict: "ignore", trust: false, maxExpand: 1000 });
     } catch (error) {
-      const message = formulaError(error instanceof Error ? error.message : "");
-      html = `<span class="md-math-error" title="${message.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">${tex.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`;
+      html = `<span class="katex-error md-math-error" title="${escapeHtml(error instanceof Error ? error.message : "")}">${escapeHtml(tex)}</span>`;
     }
     if (mathCache.size > 2000) mathCache.clear();
     mathCache.set(key, html);
@@ -106,12 +106,24 @@ function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOp
   return html;
 }
 
+/** The words over something that could not be drawn. */
+function problem(words: string): HTMLElement {
+  const note = document.createElement("p");
+  note.className = "md-diagram-error";
+  note.textContent = words;
+  return note;
+}
+
 function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathOutput"]) {
   const tex = el.textContent ?? "";
-  el.innerHTML = typeset(engine, tex, el.classList.contains("md-math-block"), output);
-  const error = el.querySelector<HTMLElement>(".katex-error[title]");
-  if (error && locale() !== "en") error.title = formulaError(error.title);
+  const alone = el.classList.contains("md-math-block");
+  el.innerHTML = typeset(engine, tex, alone, output);
   el.dataset.rendered = "true";
+  const error = el.querySelector<HTMLElement>(".katex-error[title]");
+  if (!error) return;
+  error.title = formulaError(error.title);
+  // A formula with lines of its own has room for it. Inside a sentence it is a tip.
+  if (alone) el.prepend(problem(error.title));
 }
 
 const diagramKey = (code: string, look: PreviewTheme, dark: boolean) => `${look}|${dark}|${code}`;
@@ -167,8 +179,6 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
     return;
   }
   el.replaceChildren();
-  const note = document.createElement("p");
-  note.className = "md-diagram-error";
   const first = diagram.error.split("\n")[0];
   const line = /(?:parse|lexical|syntax) error on line (\d+)/i.exec(first)?.[1];
   let detail = first;
@@ -178,12 +188,11 @@ function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
     else if (/no diagram type|unknown diagram/i.test(first)) detail = t("Check the diagram type on the first line.");
     else detail = t("Could not draw this diagram");
   }
-  note.textContent = `${t("Diagram error:")} ${detail}`;
   const pre = document.createElement("pre");
   const inner = document.createElement("code");
   inner.textContent = code;
   pre.append(inner);
-  el.append(note, pre);
+  el.append(problem(`${t("Diagram error:")} ${detail}`), pre);
 }
 
 function attachmentId(img: HTMLImageElement): string | null {

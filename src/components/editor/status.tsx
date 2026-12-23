@@ -19,7 +19,8 @@ export function Status() {
   const number = (value: number) => value.toLocaleString(language);
 
   const selected = caret.end - caret.start;
-  const words = selected > 0 && selected < MOST ? computeStats(desk.writer.state().value.slice(caret.start, caret.end), language).words : 0;
+  const passage = selected > 0 && selected < MOST ? computeStats(desk.writer.state().value.slice(caret.start, caret.end)) : null;
+  const letters = formatCount(passage?.characters ?? selected, "{count} char selected", "{count} chars selected");
   const lost = !persistent ? t("Not saved: storage is blocked") : failing ? t("The last change could not be saved") : null;
 
   return (
@@ -38,7 +39,9 @@ export function Status() {
       )}
       <p className="status-place" translate="no">
         {selected > 0
-          ? `${formatCount(words, "{count} word", "{count} words")}, ${formatCount(selected, "{count} char selected", "{count} chars selected")}`
+          ? passage
+            ? `${formatCount(passage.words, "{count} word", "{count} words")}, ${letters}`
+            : letters
           : t("Ln {line}, Col {column}", { line: number(caret.line), column: number(caret.column) })}
       </p>
       <p className="status-count" translate="no" title={`${formatCount(stats.characters, "{count} character", "{count} characters")}, ${formatCount(stats.lines, "{count} line", "{count} lines")}`}>

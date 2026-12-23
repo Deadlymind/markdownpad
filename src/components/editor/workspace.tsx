@@ -2,7 +2,7 @@
 
 import { Minimize2 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { toast, useIntake, useOffline } from "@/kit";
 import { computeStats } from "@/lib/markdown/stats";
@@ -12,18 +12,20 @@ import { keepVersions } from "@/lib/storage/history";
 import { useLocale } from "@/use-locale";
 import { arrive, contents, embedPictures, PICTURES, TEXTS, takeFiles } from "./actions";
 import { Ask } from "./ask";
-import { Compare } from "./compare";
-import { DeckSide } from "./deck-side";
 import { desk, showDrawer, useCell, useDoc, useDocs, useNarrow, useSettings, useSides } from "./desk";
 import { useDeskCommands } from "./desk-commands";
 import { Divider } from "./divider";
 import { Dock, Strip } from "./dock";
 import { Drawer } from "./drawer";
+import { missing } from "./missing";
 import { PageSide } from "./page-side";
 import { TopBar } from "./top-bar";
 import { TypedSide } from "./typed-side";
 
 const { store, history, page, stats, sync, suggestions } = desk;
+
+const Compare = lazy(() => import("./compare").then((part) => ({ default: part.Compare }), missing));
+const DeckSide = lazy(() => import("./deck-side").then((part) => ({ default: part.DeckSide }), missing));
 
 /** While someone types, words are counted no more often than this. */
 const COUNT_PAUSE = 250;
@@ -40,6 +42,7 @@ export function Workspace() {
   useRoom();
 
   useEffect(() => {
+    page.prepare();
     void arrive();
     const stop = keepVersions(store, history);
     // Two tabs with the same document. What both have written goes together. Where that is impossible, one text goes on and the other is kept.
@@ -124,14 +127,14 @@ function Sides({ doc }: { doc: Doc }) {
   useEffect(() => {
     const count = () => {
       const start = performance.now();
-      stats.set(computeStats(doc.content, language));
+      stats.set(computeStats(doc.content));
       const end = performance.now();
       counted.current = { doc: doc.id, next: end + COUNT_PAUSE + 4 * (end - start) };
     };
     const { doc: last, next } = counted.current;
     const timer = setTimeout(count, last === doc.id ? Math.max(0, next - performance.now()) : 0);
     return () => clearTimeout(timer);
-  }, [doc.id, doc.content, language]);
+  }, [doc.id, doc.content]);
 
   // Every document has a text box of its own, so the two sides are tied together again for each.
   const both = shown.typed && shown.page;
@@ -147,10 +150,14 @@ function Sides({ doc }: { doc: Doc }) {
       {narrow ? null : <Divider />}
       {shown.page || shown.deck ? (
         <div className="side side-page" inert={version !== null}>
-          {shown.deck ? <DeckSide doc={doc} /> : <PageSide doc={doc} />}
+          <Suspense fallback={null}>{shown.deck ? <DeckSide doc={doc} /> : <PageSide doc={doc} />}</Suspense>
         </div>
       ) : null}
-      {version ? <Compare version={version} text={doc.content} /> : null}
+      {version ? (
+        <Suspense fallback={null}>
+          <Compare version={version} text={doc.content} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
+import { STEP, STEPS } from "./fit";
 import { documentCss, slideCss } from "./styles";
 
 /** The exported slides: one HTML file that shows itself, with nothing else to load. */
@@ -48,9 +49,9 @@ const deckScript = `
     const body = stage.firstElementChild;
     const style = getComputedStyle(stage);
     const room = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    for (let share = 1; share > 0.3; share -= 0.04) {
-      body.style.setProperty("--fit", share);
-      if (body.offsetHeight <= room && body.scrollWidth <= body.clientWidth) return;
+    for (let step = 0; step < ${STEPS}; step++) {
+      body.style.setProperty("--fit", 1 - step * ${STEP});
+      if (body.offsetHeight <= room && body.scrollWidth <= body.clientWidth + 1) return;
     }
   };
   const show = (to) => {

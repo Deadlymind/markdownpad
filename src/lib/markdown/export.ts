@@ -1,4 +1,4 @@
-import { locale, t } from "@/i18n";
+import { locale } from "@/i18n";
 import { directionOf } from "@/lib/direction";
 import { escapeHtml } from "@/lib/html";
 import type { PreviewTheme } from "@/lib/settings";
@@ -6,9 +6,10 @@ import type { ImageStore } from "@/lib/storage/images";
 import { loadHighlighter, renderMarkdown, renderSlides } from "./engine";
 import { type EnhanceOptions, enhance } from "./enhance";
 import { deckHtml } from "./deck";
+import { printPage, readyForPaper, readyForSlides } from "./paper";
 import { lowerTitles } from "./patch";
 import { sanitizeHtml } from "./sanitize";
-import { documentCss, exportPageCss } from "./styles";
+import { documentCss, exportPageCss, exportPaperCss } from "./styles";
 import { carriedFonts, carriedFormulas, withRealNames } from "./typeface";
 
 export type ExportOptions = {
@@ -55,6 +56,10 @@ export async function richText(source: string, options: ExportOptions): Promise<
 
 /** A whole page in one file, typefaces included. */
 export async function standaloneHtml(title: string, source: string, options: ExportOptions): Promise<string> {
+  return readyForPaper(await pageHtml(title, source, options));
+}
+
+async function pageHtml(title: string, source: string, options: ExportOptions): Promise<string> {
   const body = await renderDocumentHtml(source, options, "htmlAndMathml");
   const [fonts, formulas] = await Promise.all([carriedFonts(body, options.theme), carriedFormulas(body)]);
   return `<!DOCTYPE html>
@@ -64,7 +69,7 @@ export async function standaloneHtml(title: string, source: string, options: Exp
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="MarkdownPad">
 <title>${escapeHtml(title)}</title>
-<style>${fonts}${formulas}${exportPageCss}${documentCss}</style>
+<style>${fonts}${formulas}${exportPageCss}${documentCss}${exportPaperCss}</style>
 </head>
 <body>
 <article class="md-body md-theme-${options.theme}">
@@ -94,59 +99,13 @@ export async function slidesHtml(title: string, source: string, options: ExportO
   const slides = await finishedSlides(source, options);
   const all = slides.map(({ html }) => html).join("\n");
   const fonts = (await Promise.all([carriedFonts(all, options.theme), carriedFormulas(all)])).join("\n");
-  return deckHtml({ title, fonts, theme: options.theme, language: locale(), direction: directionOf(source), slides: slides.map((slide) => ({ ...slide, html: withRealNames(slide.html) })) });
+  const html = deckHtml({ title, fonts, theme: options.theme, language: locale(), direction: directionOf(source), slides: slides.map((slide) => ({ ...slide, html: withRealNames(slide.html) })) });
+  return readyForSlides(html);
 }
 
-/**
- * Opens the browser's print dialog for a standalone HTML document, from a hidden frame, so only
- * the document is printed and none of the app around it. "Save as PDF" is a printer there.
- */
-export function printHtml(html: string, title: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const frame = document.createElement("iframe");
-    frame.setAttribute("aria-hidden", "true");
-    frame.tabIndex = -1;
-    frame.title = t("Print preview");
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    const timeout = setTimeout(() => {
-      frame.remove();
-      reject(new Error("The print preview did not load"));
-    }, 15_000);
-    frame.addEventListener("load", () => {
-      clearTimeout(timeout);
-      const win = frame.contentWindow;
-      const doc = frame.contentDocument;
-      if (!win || !doc) {
-        frame.remove();
-        reject(new Error("The print preview is not available"));
-        return;
-      }
-      const ready = Promise.all([doc.fonts.ready, ...[...doc.images].map((img) => img.decode().catch(() => undefined))]);
-      void ready.then(() => {
-        // Browsers suggest the page title as the PDF file name.
-        const previousTitle = document.title;
-        // The suggested filename belongs to the document, even if it matches a UI label.
-        document.documentElement.setAttribute("data-print-title", "");
-        document.title = title;
-        const cleanup = () => {
-          document.title = previousTitle;
-          document.documentElement.removeAttribute("data-print-title");
-          setTimeout(() => frame.remove(), 1000);
-        };
-        win.addEventListener("afterprint", cleanup, { once: true });
-        try {
-          win.focus();
-          win.print();
-          resolve();
-        } catch (error) {
-          cleanup();
-          reject(error instanceof Error ? error : new Error("Printing failed"));
-        }
-      });
-    });
-    frame.srcdoc = html;
-    document.body.append(frame);
-  });
+/** Prints a document without the app around it. */
+export async function printDocument(title: string, source: string, options: ExportOptions): Promise<void> {
+  await printPage(await pageHtml(title, source, options), title);
 }
 
 const HIGHLIGHT_COLOURS: [string[], string][] = [

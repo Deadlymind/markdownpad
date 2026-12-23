@@ -70,7 +70,7 @@ export function Versions() {
 }
 
 function Row({ version, language, active }: { version: Version; language: string; active: boolean }) {
-  const words = useMemo(() => computeStats(version.content, language).words, [version, language]);
+  const words = useMemo(() => computeStats(version.content).words, [version]);
   const time = clock(version.at, language);
   return (
     <li className="doc" data-active={active || undefined}>

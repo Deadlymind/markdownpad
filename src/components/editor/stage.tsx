@@ -2,7 +2,7 @@
 
 import { memo, useLayoutEffect, useRef } from "react";
 import type { FinishedSlide } from "@/lib/markdown/export";
-import { fitStage } from "@/lib/markdown/stage";
+import { fitStage } from "@/lib/markdown/fit";
 import type { PreviewTheme } from "@/lib/settings";
 
 type Props = Pick<FinishedSlide, "html" | "cover"> & {

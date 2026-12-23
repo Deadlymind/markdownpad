@@ -10,6 +10,15 @@ const GROTESK = `var(--font-hanken, "Hanken Grotesk"), "Loadout Script", ${SANS}
 const TYPED = `var(--font-courier, "Courier Prime"), "Loadout Script", "Courier New", ui-monospace, monospace`;
 const MONO = `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`;
 
+/** Where nothing scrolls, code wraps, and a wide table or formula is set smaller: see fit.ts. */
+const unscrolled = (body: string, table = "1em"): string => `
+${body} table { display: table; width: auto; overflow: visible; font-size: calc(${table} * var(--wide, 1)); }
+${body}.md-theme-github :is(th, td) { padding: calc(6px * var(--wide, 1)) calc(13px * var(--wide, 1)); }
+${body} table[data-tight] :is(th, td) { padding-inline: 0.2em; overflow-wrap: anywhere; }
+${body} .md-math-block { overflow: visible; font-size: calc(1em * var(--wide, 1)); }
+${body} pre, ${body} .md-mermaid { overflow: visible; }
+${body} pre, ${body} pre code { white-space: pre-wrap; overflow-wrap: anywhere; }`;
+
 /** A tick, drawn in the colour of the paper. */
 const TICK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4 6.6 12 13 4.4' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E")`;
 
@@ -224,7 +233,7 @@ export const documentDarkCss = `
 .dark .md-body:not(.md-light) .md-math-error { color: #ff9d94; }
 `;
 
-/** Page frame and print rules for standalone HTML files and PDF export. */
+/** The frame of a page that stands in a file of its own. */
 export const exportPageCss = `
 *, *::before, *::after { box-sizing: border-box; }
 html { background: #fff; }
@@ -235,15 +244,16 @@ body { margin: 0; padding: 56px 24px 80px; background: #fff; }
   margin: 20mm 18mm 22mm;
   @bottom-center { content: counter(page); font-family: ${SANS}; font-size: 9pt; color: #56707c; }
 }
+`;
+
+/** What is different on paper. It stands after the rules for documents, because it has to win over them. */
+export const exportPaperCss = `
 @media print {
   html, body { background: none; }
   body { padding: 0; }
   .md-body, .md-body.md-theme-serif { max-width: none; font-size: 11.5pt; }
   .md-body.md-theme-compact { font-size: 10pt; }
-  .md-body a { color: inherit; }
-  .md-body pre { white-space: pre-wrap; overflow: visible; }
-  .md-body pre code { white-space: pre-wrap; word-break: break-word; }
-  .md-body table { display: table; width: auto; overflow: visible; }
+  ${unscrolled(".md-body").trim().replaceAll("\n", "\n  ")}
   .md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body h5, .md-body h6 { break-after: avoid; }
   .md-body pre, .md-body blockquote, .md-body table, .md-body img, .md-body figure, .md-body tr,
   .md-body .md-mermaid, .md-body .md-math-block { break-inside: avoid; }
@@ -268,10 +278,10 @@ export const slideCss = `
 .md-stage > .md-body.md-cover :is(h1, .md-h1) { font-size: 2.6em; line-height: 1.04; }
 .md-stage > .md-body :is(h1, .md-h1) { border-bottom: 0; padding-bottom: 0; }
 .md-stage > .md-body h2 { font-size: 1.6em; border-bottom: 0; padding-bottom: 0; }
+${unscrolled(".md-stage > .md-body", "0.86em").trim()}
 .md-stage > .md-body pre { font-size: 0.72em; }
 .md-stage > .md-body img { max-height: 440px; width: auto; object-fit: contain; }
 .md-stage > .md-body .md-mermaid svg { max-height: 480px; }
-.md-stage > .md-body table { font-size: 0.86em; }
 .md-stage > .md-body hr.footnotes-sep { width: 5em; margin: 1.2em 0 0.7em; }
 .md-stage > .md-body .footnotes { font-size: 0.6em; }
 .md-stage > .md-body .footnote-backref { display: none; }

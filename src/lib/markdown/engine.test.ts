@@ -42,6 +42,22 @@ describe("renderMarkdown", () => {
     expect(bare).toContain('<h1 data-line="6"');
   });
 
+  it("puts footnotes last, in the order they are mentioned, with one number each", () => {
+    const page = html("One[^b] two[^a] three[^b] four^[Said *here*.]\n\n[^a]: First\n[^b]: Second\n\n    with more\n[^c]: Nobody asks");
+    expect([...page.matchAll(/id="fnref([\d:]+)">(\[[^\]]+\])/g)].map(([, id, words]) => `${id} ${words}`)).toEqual(["1 [1]", "2 [2]", "1:1 [1]", "3 [3]"]);
+    const notes = [...page.matchAll(/<li id="fn(\d)"[^>]*>([\s\S]*?)<\/li>/g)].map(([, id, words]) => `${id} ${words.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()}`);
+    expect(notes).toEqual(["1 Second with more \u21a9\ufe0e \u21a9\ufe0e", "2 First \u21a9\ufe0e", "3 Said here. \u21a9\ufe0e"]);
+    expect(page).toContain('<p data-line="5">with more <a href="#fnref1" class="footnote-backref">');
+    expect(page).not.toContain("Nobody");
+  });
+
+  it("sets a thousand footnotes in a moment", () => {
+    const many = Array.from({ length: 1000 }, (_, at) => `Line ${at}[^${at}] of a long *text*.\n\n[^${at}]: Note ${at}\n`).join("\n");
+    const start = performance.now();
+    expect(html(many).split("footnote-item").length - 1).toBe(1000);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
   it("asks for the highlighter once and then uses it", async () => {
     const source = "```js\nconst a = 1;\n```";
     expect(renderMarkdown(source, options).needsHighlighter).toBe(true);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/site/footer";
-import { Header } from "@/components/site/header";
+import { LateHeader } from "@/components/site/late-header";
 
 export const metadata: Metadata = {
   title: { absolute: "Page not found · MarkdownPad" },
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <>
-      <Header />
+      <LateHeader />
       <main id="content" className="folio">
         <header className="folio-row folio-head">
           <p className="folio-typed" aria-hidden="true">

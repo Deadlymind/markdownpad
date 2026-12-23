@@ -3,14 +3,15 @@
 import { type MouseEvent, useLayoutEffect, useRef } from "react";
 import { t } from "@/i18n";
 import { toggleTaskAtLine } from "@/lib/editor/commands";
-import { insideLink } from "@/lib/editor/page";
 import { formatReadingTime } from "@/lib/markdown/stats";
 import type { Doc } from "@/lib/storage/doc-store";
 import { templates } from "@/lib/templates";
 import { useLocale } from "@/use-locale";
 import { fill } from "./actions";
 import { desk, useCell, useSettings, withTyped } from "./desk";
+import { followLink } from "./links";
 import { LookMenu } from "./look-menu";
+import { Missing } from "./missing";
 
 /** The source line a part of the page was made from. */
 const lineOf = (target: Element): number | null => {
@@ -34,6 +35,7 @@ export function PageSide({ doc }: { doc: Doc }) {
   const { previewTheme } = useSettings();
   const { readingMinutes } = useCell(desk.stats);
   const chapter = useCell(desk.page.chapter);
+  const missing = useCell(desk.page.missing);
   const frame = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => (frame.current && body.current ? desk.page.attach(frame.current, body.current) : undefined), []);
@@ -45,16 +47,13 @@ export function PageSide({ doc }: { doc: Doc }) {
       if (line === null || !tick(line)) event.preventDefault();
       return;
     }
-    const id = insideLink(event.target);
-    if (id === null) return;
     // Footnotes and links to headings move the page, not the address.
-    event.preventDefault();
-    desk.page.goTo(id, !matchMedia("(prefers-reduced-motion: reduce)").matches);
+    followLink(event, (place) => desk.page.goTo(place, !matchMedia("(prefers-reduced-motion: reduce)").matches));
   };
 
   /** From a word on the page to the line it is written on. */
   const lookUp = (event: MouseEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof Element) || event.target.closest("a, input, summary, button")) return;
+    if (!(event.target instanceof Element) || event.target.closest("a, area, input, summary, button")) return;
     const line = lineOf(event.target);
     if (line === null) return;
     withTyped(() => {
@@ -78,7 +77,7 @@ export function PageSide({ doc }: { doc: Doc }) {
       </div>
       <div className="page-frame" ref={frame} role="region" aria-label={t("Preview")} tabIndex={0}>
         <div ref={body} className={`md-body md-theme-${previewTheme}`} data-preview="" translate="no" onClick={click} onDoubleClick={lookUp} />
-        {doc.content.trim() === "" ? <Beginnings /> : null}
+        {missing ? <Missing /> : doc.content.trim() === "" ? <Beginnings /> : null}
       </div>
     </div>
   );

@@ -1180,6 +1180,19 @@ html[dir="rtl"] .sides {
 .page-frame :is(.md-math, .md-mermaid, pre, table):focus-visible {
   outline-offset: 1px;
 }
+.missing {
+  max-width: 700px;
+  margin-inline: auto;
+  padding: 8vh clamp(22px, 7cqw, 72px) 40px;
+}
+.missing h2 {
+  font: 600 24px/1.25 var(--book);
+}
+.missing p {
+  margin: 10px 0 18px;
+  font: 400 18px/1.5 var(--book);
+  color: var(--soft);
+}
 .beginnings {
   position: absolute;
   inset: 0 0 auto;
@@ -1297,6 +1310,21 @@ html[dir="rtl"] .sides {
 .slide-pick:focus-visible {
   outline: 3px solid var(--on-night);
   outline-offset: 6px;
+}
+/* A stage measures itself, and says when it is too full. */
+.slide-full {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 14.5px/1.35 var(--sans);
+  pointer-events: none;
+}
+.md-stage[data-full] + .slide-full {
+  display: block;
 }
 .slide-number {
   position: absolute;

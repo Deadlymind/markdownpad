@@ -3,12 +3,12 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { rtl, t } from "@/i18n";
-import { insideLink } from "@/lib/editor/page";
 import type { FinishedSlide } from "@/lib/markdown/export";
 import { STAGE } from "@/lib/markdown/stage";
 import type { PreviewTheme } from "@/lib/settings";
 import { useLocale } from "@/use-locale";
 import { desk, useCell } from "./desk";
+import { followLink } from "./links";
 import { Stage } from "./stage";
 
 /** Without a movement of the hand, the controls leave the slide alone after this time. */
@@ -115,14 +115,12 @@ function Screen({ slides, theme, dir, at }: Props & { at: number }) {
   const click = (event: MouseEvent<HTMLDivElement>) => {
     const { target, clientX } = event;
     if (!(target instanceof Element)) return;
-    const id = insideLink(target);
-    if (id !== null) {
-      event.preventDefault();
-      const there = slides.findIndex(({ html }) => html.includes(`id="${id}"`));
+    const toPlace = (place: string) => {
+      const there = slides.findIndex(({ html }) => html.includes(`id="${place}"`));
       if (there !== -1) go(there);
-      return;
-    }
-    if (target.closest("a, button, summary, input") || String(getSelection())) return;
+    };
+    if (followLink(event, toPlace)) return;
+    if (target.closest("button, summary, input") || String(getSelection())) return;
     const moved = from.current === null ? 0 : clientX - from.current;
     // Only a tap near the side where reading starts leads back.
     const share = clientX / window.innerWidth;

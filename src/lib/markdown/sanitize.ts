@@ -38,7 +38,7 @@ function configure() {
   });
 
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-    if (node.nodeName === "A") {
+    if (node.nodeName === "A" || node.nodeName === "AREA") {
       const href = node.getAttribute("href");
       if (href && !href.startsWith("#")) {
         node.setAttribute("target", "_blank");

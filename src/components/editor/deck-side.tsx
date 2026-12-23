@@ -69,6 +69,7 @@ export function DeckSide({ doc }: { doc: Doc }) {
           {slides?.map((slide, index) => (
             <li key={index} className="slide" data-now={index === now || undefined}>
               <Stage html={slide.html} cover={slide.cover} theme={previewTheme} dir={dir} still />
+              <p className="slide-full">{t("Not everything fits on this slide. Put three dashes where the next one should start.")}</p>
               <button
                 type="button"
                 className="slide-pick"

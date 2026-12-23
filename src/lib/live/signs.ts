@@ -62,8 +62,13 @@ export function pipes(line: string, from = 0): number[] {
   return found;
 }
 
+/** The words of a link are not longer than this. A line full of brackets would otherwise be read again from every one of them. */
+const LONGEST = 1000;
+
 /** Where the bracket opened at `at` closes, or -1. Nested brackets, code and escapes are stepped over. */
-function closing(line: string, at: number, end: number, open: string, close: string): number {
+function closing(line: string, at: number, limit: number, open: string, close: string): number {
+  if (line.indexOf(close, at) === -1) return -1;
+  const end = open === "[" ? Math.min(limit, at + LONGEST) : limit;
   let depth = 0;
   for (let i = at; i < end; i++) {
     const c = line[i];
@@ -204,10 +209,14 @@ function inline(line: string, from: number, end: number, paint: (from: number, t
   }
 
   // Pair the stars, underscores and tildes, the nearest ones first, the way CommonMark does.
+  /** For each sort of closing run, how far back it is known that nothing opens it. */
+  const looked = new Map<string, number>();
   for (let c = 0; c < runs.length; c++) {
     const closer = runs[c];
     if (!closer.closes) continue;
-    for (let o = c - 1; o >= 0 && closer.left > 0; ) {
+    const sort = `${closer.char}${closer.opens}${closer.count % 3}${closer.count > 1}`;
+    const floor = looked.get(sort) ?? 0;
+    for (let o = c - 1; o >= floor && closer.left > 0; ) {
       const opener = runs[o];
       const odd = (opener.closes || closer.opens) && (opener.count + closer.count) % 3 === 0 && (opener.count % 3 !== 0 || closer.count % 3 !== 0);
       if (opener.char !== closer.char || !opener.opens || opener.left === 0 || odd) {
@@ -228,6 +237,7 @@ function inline(line: string, from: number, end: number, paint: (from: number, t
       for (let between = o + 1; between < c; between++) runs[between].left = 0;
       if (opener.left === 0) o--;
     }
+    if (closer.left > 0) looked.set(sort, c);
   }
 }
 
@@ -387,6 +397,18 @@ export function readAt(lines: readonly string[], index: number, carry: Carry): {
   if (index === 0 && carry.aside === "front") return { pieces: line ? [{ from: 0, to: line.length, kind: "aside" }] : [], carry };
   return readLine(line, carry, lines[index + 1]);
 }
+
+/** Signs that keep words apart: the lines between cells, and elements that do not belong to a line of text. */
+const APART = /\||<\/?(?!(?:a|abbr|b|bdi|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|time|tt|u|var)\b)[a-z]/i;
+
+/** The words of a line as they stand on the page, without signs, addresses and comments. */
+export const wordsOn = (line: string, pieces: readonly Piece[], formulas = true): string =>
+  pieces
+    .map(({ from, to, kind }) => {
+      if (kind === "text" || (kind === "code" && (formulas || line[from - 1] !== "$"))) return line.slice(from, to);
+      return kind === "sign" && APART.test(line.slice(from, to)) ? " " : "";
+    })
+    .join("");
 
 /** Reads a whole document. */
 export function readSource(source: string): Piece[][] {

@@ -1,4 +1,3 @@
-import { hasRichFormatting, htmlToMarkdown } from "@/lib/markdown/html-to-markdown";
 import { continueOnEnter, type Edit, type EditorState, indentOnTab, insertLink, moveLines, setHeading, toggleList, toggleQuote, toggleWrap } from "./commands";
 import type { Suggestions } from "./suggestions";
 import { moveRow, stepCell, stepRow, tableAt } from "./table";
@@ -63,16 +62,27 @@ export function linkOver({ value, start, end }: EditorState, pasted: string): Ed
   return { from: start, to: end, insert, selStart: start + insert.length, selEnd: start + insert.length };
 }
 
+const FORMATTING = /<(?:a|b|strong|i|em|h[1-6]|ul|ol|li|table|img|pre|code|blockquote|del|s|strike|sup|sub|kbd|mark|hr)\b/i;
+
+/**
+ * Whether clipboard HTML carries formatting worth converting. Plain text copied from a web page
+ * usually arrives wrapped in a few `<span>`s; that is pasted as text.
+ */
+function hasRichFormatting(html: string): boolean {
+  return FORMATTING.test(html);
+}
+
 type Company = {
   writer: Writer;
   suggestions: Suggestions;
   /** Whether formatted text is turned into Markdown when it is pasted. */
   converts: () => boolean;
+  convert: (html: string) => Promise<string>;
   onPictures: (files: File[]) => void;
 };
 
 /** Listens to the keys and the clipboard of the text box. */
-export function listen(area: HTMLTextAreaElement, { writer, suggestions, converts, onPictures }: Company): () => void {
+export function listen(area: HTMLTextAreaElement, { writer, suggestions, converts, convert, onPictures }: Company): () => void {
   /** After Escape, Tab leaves the text like any other field. */
   let free = false;
   let plainBreak = false;
@@ -129,7 +139,7 @@ export function listen(area: HTMLTextAreaElement, { writer, suggestions, convert
     // Code editors put coloured text there, which would come out as anything but code.
     if (!converts() || !html || data.types.includes("vscode-editor-data") || !hasRichFormatting(html)) return;
     event.preventDefault();
-    void htmlToMarkdown(html).then(
+    void convert(html).then(
       (markdown) => put(markdown || text),
       () => put(text),
     );

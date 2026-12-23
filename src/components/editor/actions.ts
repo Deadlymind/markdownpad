@@ -3,8 +3,6 @@ import { fileName, isWriting, toast } from "@/kit";
 import { blockOf } from "@/lib/editor/blocks";
 import { type Edit, type EditorState, insertBlock } from "@/lib/editor/commands";
 import { broughtAlong, unpacked } from "@/lib/home-text";
-import { renderMarkdown } from "@/lib/markdown/engine";
-import { htmlToMarkdown } from "@/lib/markdown/html-to-markdown";
 import { importMarkdown } from "@/lib/markdown/pictures";
 import { formatCount } from "@/lib/markdown/stats";
 import { buildToc, findToc } from "@/lib/markdown/toc";
@@ -31,9 +29,10 @@ export function write(command: (state: EditorState) => Edit | null): void {
 }
 
 /** Puts a table of contents at the caret, or brings the one that is there up to date. */
-export function contents(state: EditorState): Edit {
-  const { math, mermaid } = settingsStore.getSnapshot();
-  const toc = buildToc(renderMarkdown(state.value, { math, mermaid }).headings);
+export function contents(state: EditorState): Edit | null {
+  const headings = desk.page.headingsOf(state.value);
+  if (!headings) return null;
+  const toc = buildToc(headings);
   const there = findToc(state.value);
   if (!there) return insertBlock(state, toc);
   toast.success("Table of contents updated", { id: "toc" });
@@ -225,12 +224,18 @@ const MAX_TEXT = 5 * 1024 * 1024;
 /** Pictures inside a file weigh far more than its text. They are taken out while it is read. */
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
+/** What HTML says, as Markdown, with its pictures stored. */
+export async function fromHtml(html: string): Promise<string> {
+  const { htmlToMarkdown } = await import("@/lib/markdown/html-to-markdown");
+  return importMarkdown(await htmlToMarkdown(html), store.images);
+}
+
 /** What a file says, as Markdown, with its pictures stored. Null when it is no text. */
 async function textIn(bytes: Uint8Array, name: string, type = ""): Promise<string | null> {
   const raw = textOf(bytes);
   if (raw === null) return null;
   const page = /\.html?$/i.test(name) || type === "text/html";
-  return importMarkdown(page ? `${await htmlToMarkdown(raw)}\n` : raw, store.images);
+  return page ? `${await fromHtml(raw)}\n` : importMarkdown(raw, store.images);
 }
 
 /** A document is called like its file. When that is what the text calls itself, the title goes on following the text. */

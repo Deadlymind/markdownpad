@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderMarkdown, renderSlides } from "./engine";
-import { cutAtHeadings, firstFit, slideAt } from "./stage";
+import { firstFit } from "./fit";
+import { cutAtHeadings, slideAt } from "./stage";
 
 const reading = { math: true, mermaid: true };
 const cut = (source: string) => cutAtHeadings(source, renderMarkdown(source, reading).headings);

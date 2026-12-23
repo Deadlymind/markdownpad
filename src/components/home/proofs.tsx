@@ -50,7 +50,7 @@ export function Proofs({ source, html }: { source: string; html: string }) {
         return;
       }
       const tools = await loading;
-      if (way === "print") await tools.printHtml(await tools.standaloneHtml(title, source, options), title);
+      if (way === "print") await tools.printDocument(title, source, options);
       else if (way === "slides") save(new Blob([await tools.slidesHtml(title, source, options)], { type: "text/html" }), fileName(title, "slides.html"), { next: [] });
       else save(new Blob([await tools.standaloneHtml(title, source, options)], { type: "text/html" }), fileName(title, "html"), { next: [] });
     } catch {
