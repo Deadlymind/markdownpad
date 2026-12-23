@@ -803,6 +803,11 @@ html[dir="rtl"] .sides {
   font: 500 15px/1.2 var(--sans);
   white-space: nowrap;
 }
+html:not([lang="en"]) .toolbar .insert {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .insert:is(:hover, [aria-expanded="true"]) {
   background: var(--wash);
   color: var(--ink);

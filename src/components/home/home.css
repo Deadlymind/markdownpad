@@ -671,3 +671,11 @@ html:not([lang="en"]) .proof .btn {
     aspect-ratio: 4 / 3;
   }
 }
+
+@media (min-width: 861px) and (max-width: 1240px) {
+  html:is([lang="ru"], [lang="uk"]) .proof .btn {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 13.5px;
+  }
+}
