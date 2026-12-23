@@ -8,7 +8,7 @@ export type Part = { localName: string; children: Iterable<Part>; textContent: s
 
 const NAMES = /^(?:arccos|arcsin|arctan|arg|cos|cosh|cot|coth|csc|deg|det|dim|exp|gcd|hom|inf|ker|lg|lim|ln|log|max|min|Pr|sec|sin|sinh|sup|tan|tanh)$/;
 /** Signs that take what stands over and under them as limits. */
-const LIMITS = /^\\(?:sum|prod|coprod|i{0,3}nt|oint|big(?:cup|cap|vee|wedge|oplus|otimes)|lim|max|min|inf|sup|det|gcd|Pr|(?:over|under)brace\b.*)$/s;
+const LIMITS = /^\\(?:sum|prod|coprod|i{0,3}nt|oint|big(?:cup|cap|vee|wedge|oplus|otimes)|lim|max|min|inf|sup|det|gcd|Pr|(?:over|under)brace\b[^]*)$/;
 /** Signs with a name, in the order of the alphabet and of what is common. */
 const SIGNS = new Map(
   "α alpha β beta γ gamma δ delta ϵ epsilon ε varepsilon ζ zeta η eta θ theta ϑ vartheta ι iota κ kappa λ lambda μ mu ν nu ξ xi π pi ϖ varpi ρ rho ϱ varrho σ sigma ς varsigma τ tau υ upsilon ϕ phi φ varphi χ chi ψ psi ω omega Γ Gamma Δ Delta Θ Theta Λ Lambda Ξ Xi Π Pi Σ Sigma Υ Upsilon Φ Phi Ψ Psi Ω Omega ∑ sum ∏ prod ∐ coprod ∫ int ∬ iint ∭ iiint ∮ oint ⋃ bigcup ⋂ bigcap ⋁ bigvee ⋀ bigwedge ⨁ bigoplus ⨂ bigotimes ∞ infty → to ← leftarrow ↔ leftrightarrow ⇒ Rightarrow ⇐ Leftarrow ⇔ Leftrightarrow ↦ mapsto ↑ uparrow ↓ downarrow ≤ le ≥ ge ≠ ne ≈ approx ≡ equiv ∼ sim ≃ simeq ≅ cong ∝ propto ≪ ll ≫ gg × times ÷ div ⋅ cdot ± pm ∓ mp ∘ circ ∙ bullet ⋆ star ∈ in ∉ notin ∋ ni ⊂ subset ⊆ subseteq ⊃ supset ⊇ supseteq ∪ cup ∩ cap ∖ setminus ∅ emptyset ∀ forall ∃ exists ¬ neg ∧ wedge ∨ vee ⊕ oplus ⊗ otimes ⊥ perp ⊢ vdash ⊨ models ∠ angle ∂ partial ∇ nabla ℏ hbar ℓ ell ℜ Re ℑ Im … ldots ⋯ cdots ⋮ vdots ⋱ ddots ⟨ langle ⟩ rangle ⌊ lfloor ⌋ rfloor ⌈ lceil ⌉ rceil ′ prime † dagger ∣ mid ∥ parallel \\ backslash"
@@ -94,7 +94,7 @@ function scripts(part: Part): string {
   const primes = above ? wordsOf(above) : "";
   const foot = below ? `_${small(texOf(below))}` : "";
   const head = /^′+$/.test(primes) ? "'".repeat(primes.length) : above ? `^${small(texOf(above))}` : "";
-  return `${/^(?:\\?.|\\[a-z]+(?:\{[^{}]*\})?)$/is.test(tex) || LIMITS.test(tex) || /^\\left.*\\right\S+$/s.test(tex) ? tex : `{${tex}}`}${foot}${head}`;
+  return `${/^(?:\\?[^]|\\[a-z]+(?:\{[^{}]*\})?)$/i.test(tex) || LIMITS.test(tex) || /^\\left[^]*\\right\S+$/.test(tex) ? tex : `{${tex}}`}${foot}${head}`;
 }
 
 /** The formula as someone would type it. */

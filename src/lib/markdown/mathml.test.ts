@@ -26,7 +26,7 @@ function read(markup: string): Part {
   return part(root);
 }
 
-const typeset = (tex: string, display: boolean): string => katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: true, strict: "ignore" }).replace(/<annotation.*?<\/annotation>/s, "").replaceAll("<mspace></mspace>", "");
+const typeset = (tex: string, display: boolean): string => katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: true, strict: "ignore" }).replace(/<annotation[^]*?<\/annotation>/, "").replaceAll("<mspace></mspace>", "");
 
 const formulas = [
   "x", "a_1^2 + b", "x^{n+1} - y_{ij}", "f'(x) = f''(x)", "\\frac{1}{2}", "\\frac12 + \\dfrac{a+b}{c}", "\\sqrt{x} + \\sqrt[3]{y^2}", "\\alpha\\beta + \\Gamma \\cdot \\Omega",
