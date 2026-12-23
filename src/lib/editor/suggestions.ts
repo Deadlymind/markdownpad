@@ -14,7 +14,7 @@ export class Suggestions {
   /** Where a slash stands that was sent away with Escape. */
   private refused = -1;
   /** Blocks that need more than the text, such as a picture. */
-  private other: (block: Block) => ((state: EditorState) => Edit) | null = () => null;
+  private other: (block: Block) => ((state: EditorState) => Edit | null) | null = () => null;
 
   constructor(writer: Text) {
     this.writer = writer;
