@@ -4,6 +4,10 @@
 
 A free Markdown editor with live preview and export that runs entirely in the browser. There is no backend, database, authentication or paid API: documents are written, rendered, stored and exported on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/markdownpad/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Split view**: Markdown source on the left, rendered preview on the right, with synchronised scrolling in both directions and a draggable divider. Four view modes: editor only, split, preview only and distraction-free (`Alt+1` to `Alt+4`).
