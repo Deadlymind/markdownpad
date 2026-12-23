@@ -1,6 +1,8 @@
 import { Cell } from "@/lib/cell";
 import { Database, newId } from "./db";
 import type { Doc, DocStore } from "./doc-store";
+import { each, type Place } from "./last";
+import { takesAway } from "./merge";
 
 /**
  * Earlier versions of every document. They are kept without being asked for: the state before the
@@ -20,7 +22,12 @@ export type Version = {
   /** Given by hand. A version with a name stays for good. */
   name?: string;
   reason: Reason;
+  /** As in the document: when this text was last changed in this design. */
+  here?: number;
 };
+
+type Kept = Pick<Doc, "id" | "title" | "content" | "here">;
+const versionOf = ({ id, title, content, here }: Kept, reason: Reason, at: number): Version => ({ id: newId(), doc: id, at, title, content, reason, ...(here ? { here } : {}) });
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -55,6 +62,26 @@ export function outdated(versions: readonly Version[], now: number): Version[] {
   return [...gone, ...[...kept.values()].sort((a, b) => b.at - a.at).slice(MOST)];
 }
 
+/**
+ * The newest version, if a tab that has not seen it has written over it. A tab with the classic design stores the text it
+ * was opened with and what was changed in that, whatever lies there. `versions` begin with the newest.
+ */
+export function writtenOver([newest]: readonly Version[], doc: Pick<Doc, "content" | "here">): Version | null {
+  return newest && (newest.here ?? 0) > (doc.here ?? 0) && takesAway(newest, doc) ? newest : null;
+}
+
+/** What a page leaves behind when it closes: the version that the database may not have taken any more. */
+const NOTE = "markdownpad:version.";
+
+const read = (raw: string): Version | null => {
+  try {
+    const version = JSON.parse(raw) as Version | null;
+    return version?.id && version.doc && typeof version.content === "string" ? version : null;
+  } catch {
+    return null;
+  }
+};
+
 export class HistoryStore {
   private readonly db = new Database("markdownpad-history", { versions: ["doc"] });
   /** The versions of the document that is open, newest first. */
@@ -63,6 +90,9 @@ export class HistoryStore {
   private queue: Promise<unknown> = Promise.resolve();
   /** Looks after the pictures of a text that is kept. */
   private hold: (content: string) => Promise<unknown> = () => Promise.resolve();
+
+  /** `place` may throw: some browsers refuse even the question for localStorage. */
+  constructor(private readonly place: () => Place = () => localStorage) {}
 
   private next<T>(job: () => Promise<T>): Promise<T> {
     const done = this.queue.then(job);
@@ -89,20 +119,69 @@ export class HistoryStore {
     this.again();
   }
 
-  /** Reads them again, because another tab may have kept some. */
+  /** Reads them again, because another tab may have kept some, or left some behind. */
   again(): void {
-    void this.next(() => this.refresh(this.shown.get().doc)).catch(() => undefined);
+    void this.next(async () => {
+      await this.takeUp().catch(() => undefined);
+      await this.refresh(this.shown.get().doc);
+    }).catch(() => undefined);
   }
 
-  /** Keeps a text, unless it is the same as the newest version. Returns whether there was anything to keep. */
-  keep(doc: Pick<Doc, "id" | "title" | "content">, reason: Reason, at = Date.now()): Promise<boolean> {
-    return this.next(async () => {
-      const versions = await this.list(doc.id);
-      if (doc.content.trim() === "" || versions[0]?.content === doc.content) return false;
-      const version: Version = { id: newId(), doc: doc.id, at, title: doc.title, content: doc.content, reason };
+  private async add(version: Version): Promise<boolean> {
+    const versions = await this.list(version.doc);
+    // One that a page has left behind may be there already, if the page ended before it could clear up.
+    const isNew = version.content.trim() !== "" && versions[0]?.content !== version.content && versions.every(({ id }) => id !== version.id);
+    if (isNew) {
       await this.db.put("versions", version);
       await this.hold(version.content).catch(() => undefined);
       await this.db.delete("versions", ...outdated([version, ...versions], Date.now()).map(({ id }) => id));
+    }
+    await this.refresh(version.doc);
+    return isNew;
+  }
+
+  /** Keeps a text, unless it is the same as the newest version. Returns whether there was anything to keep. */
+  keep(doc: Kept, reason: Reason, at = Date.now()): Promise<boolean> {
+    return this.next(() => this.add(versionOf(doc, reason, at)));
+  }
+
+  /**
+   * The same for a page that may end at any moment. The database answers later, so the text waits in
+   * localStorage until it is there: for an instant, or until the next visit.
+   */
+  leave(doc: Kept, reason: Reason): void {
+    const version = versionOf(doc, reason, Date.now());
+    let noted = true;
+    try {
+      this.place().setItem(NOTE + version.id, JSON.stringify(version));
+    } catch {
+      noted = false;
+    }
+    void this.next(() => (noted ? this.takeUp() : this.add(version))).catch(() => undefined);
+  }
+
+  /** Puts what pages have left behind where it belongs. */
+  private async takeUp(): Promise<void> {
+    const notes: { key: string; raw: string }[] = [];
+    each(this.place, NOTE, (key, place) => notes.push({ key, raw: place.getItem(key) ?? "" }));
+    for (const { key, raw } of notes) {
+      const version = read(raw);
+      if (version) await this.add(version);
+      this.place().removeItem(key);
+    }
+  }
+
+  /**
+   * Looks whether the newest version was written over by a tab that has not seen it. Its words are nowhere else then,
+   * so it stays as long as one from another tab, and what the document says now comes after it.
+   */
+  check(doc: Doc): Promise<boolean> {
+    return this.next(async () => {
+      const { doc: id, versions } = this.shown.get();
+      const lost = writtenOver(id === doc.id ? versions : await this.list(doc.id), doc);
+      if (!lost) return false;
+      await this.db.put("versions", { ...lost, reason: isMeant(lost) ? lost.reason : "elsewhere" }, versionOf(doc, "before", Math.max(doc.updatedAt, lost.at + 1)));
+      await this.hold(doc.content).catch(() => undefined);
       await this.refresh(doc.id);
       return true;
     });
@@ -148,6 +227,7 @@ export class HistoryStore {
   }
 
   clear(): Promise<void> {
+    each(this.place, NOTE, (key, place) => place.removeItem(key));
     return this.next(() => this.db.clear("versions"));
   }
 }
@@ -155,17 +235,20 @@ export class HistoryStore {
 const PAUSE = 45_000;
 const LONGEST = 5 * MINUTE;
 
-/** Watches the open document and decides when a version is due. Returns a way to stop it. */
-export function keepVersions(store: DocStore, history: HistoryStore): () => void {
+/** Watches the open document and decides when a version is due. Says so when one was written over. Returns a way to stop it. */
+export function keepVersions(store: DocStore, history: HistoryStore, over: () => void): () => void {
   let seen: Doc | undefined;
   /** When the first change since the last version was made, or 0. */
   let since = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const settle = () => {
+  const settle = (leaving = false) => {
     clearTimeout(timer);
     // Of a document that was deleted, or that is being cleared with all the others, nothing is kept.
-    if (since && seen && store.get(seen.id) && !store.isHalted) void history.keep(seen, "pause").catch(() => undefined);
+    if (since && seen && store.get(seen.id) && !store.isHalted) {
+      if (leaving) history.leave(seen, "pause");
+      else void history.keep(seen, "pause").catch(() => undefined);
+    }
     since = 0;
   };
   const look = () => {
@@ -174,7 +257,10 @@ export function keepVersions(store: DocStore, history: HistoryStore): () => void
     if (doc?.id !== seen?.id) {
       settle();
       seen = doc;
-      if (doc) history.show(doc.id);
+      if (doc) {
+        history.show(doc.id);
+        void history.check(doc).then((was) => was && over(), () => undefined);
+      }
       return;
     }
     if (!doc || !seen || doc.content === seen.content) {
@@ -194,18 +280,14 @@ export function keepVersions(store: DocStore, history: HistoryStore): () => void
     else timer = setTimeout(settle, PAUSE);
   };
 
-  const leave = () => {
-    if (document.visibilityState === "hidden") settle();
-  };
   look();
   const stop = store.subscribe(look);
-  document.addEventListener("visibilitychange", leave);
-  window.addEventListener("pagehide", settle);
+  store.whenLeaving(() => settle(true));
   return () => {
     stop();
-    clearTimeout(timer);
-    document.removeEventListener("visibilitychange", leave);
-    window.removeEventListener("pagehide", settle);
+    // A link to another page of the app ends this one, too.
+    settle(true);
+    store.whenLeaving(() => undefined);
   };
 }
 

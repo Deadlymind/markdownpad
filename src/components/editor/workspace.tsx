@@ -44,7 +44,6 @@ export function Workspace() {
   useEffect(() => {
     page.prepare();
     void arrive();
-    const stop = keepVersions(store, history);
     // Two tabs with the same document. What both have written goes together. Where that is impossible, one text goes on and the other is kept.
     const clashed = () =>
       toast("This document was changed in another tab, too", {
@@ -52,6 +51,12 @@ export function Workspace() {
         description: "The other text is kept under Versions.",
         action: { label: "Show versions", onClick: () => showDrawer("versions") },
       });
+    const stop = keepVersions(store, history, clashed);
+    const replaced = async (mine: Doc) => {
+      await history.keep(mine, "before", mine.updatedAt);
+      const doc = store.get(mine.id);
+      if (doc && (await history.check(doc))) clashed();
+    };
     store.listen({
       clash: async (theirs) => {
         await history.keep(theirs, "elsewhere");
@@ -63,7 +68,7 @@ export function Workspace() {
         clashed();
       },
       stayed: ({ title }) => toast(t("“{title}” was deleted in another tab", { title }), { id: "stayed", description: "It stays here, because you are writing in it." }),
-      replaced: (mine) => void history.keep(mine, "before", mine.updatedAt).catch(() => undefined),
+      replaced: (mine) => void replaced(mine).catch(() => undefined),
     });
     suggestions.onOther(({ id }) => {
       if (id === "toc") return contents;

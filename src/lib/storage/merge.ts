@@ -35,7 +35,7 @@ export function distance(from: StoredDoc, to: StoredDoc): number {
 }
 
 /** Whether words of the first text are missing in the second. */
-export const takesAway = (from: StoredDoc, to: StoredDoc): boolean => changeBetween(from.content, to.content).gone.trim() !== "";
+export const takesAway = (from: Pick<StoredDoc, "content">, to: Pick<StoredDoc, "content">): boolean => changeBetween(from.content, to.content).gone.trim() !== "";
 
 export type Merged = {
   doc: StoredDoc;
@@ -56,6 +56,7 @@ export function merge(base: StoredDoc | undefined, mine: StoredDoc, theirs: Stor
     content: content ?? mine.content,
     // A state of its own, later than both.
     updatedAt: Math.max(now, mine.updatedAt, theirs.updatedAt + 1),
+    here: Math.max(now, mine.here ?? 0, theirs.here ?? 0),
   };
   const folder = pick("folder");
   if (folder) doc.folder = folder;

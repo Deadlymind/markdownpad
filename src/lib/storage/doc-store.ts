@@ -105,6 +105,7 @@ export class DocStore {
   /** Everything is being cleared, so nothing is written. */
   private halted = false;
   private news: News = { clash: () => Promise.reject(new Error("Nobody keeps versions")), clashed: () => undefined, stayed: () => undefined, replaced: () => undefined };
+  private alsoKept: () => void = () => undefined;
   readonly images = new ImageStore(this.db);
 
   subscribe = (listener: () => void): (() => void) => {
@@ -316,6 +317,12 @@ export class DocStore {
     this.leaving = true;
     if (this.note()) this.tell({ kind: "left" });
     void this.flush();
+    this.alsoKept();
+  }
+
+  /** What else is to be kept when the page may end at any moment. It comes after the documents, because there is little room. */
+  whenLeaving(keep: () => void): void {
+    this.alsoKept = keep;
   }
 
   /** Another page may have written in the meantime without being heard here. */
@@ -514,7 +521,7 @@ export class DocStore {
   private change(id: string, change: (doc: Doc) => Doc): void {
     const doc = this.get(id);
     if (!doc) return;
-    const next = change(doc);
+    const next = { ...change(doc), here: Math.max(Date.now(), (doc.here ?? 0) + 1) };
     // The order is left alone while typing, so that the list does not jump around.
     this.set({ docs: this.state.docs.map((one) => (one.id === id ? next : one)) });
     this.schedule(id);

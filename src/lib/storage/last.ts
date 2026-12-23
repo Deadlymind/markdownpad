@@ -21,7 +21,18 @@ export type Left = {
 /** One of them, with the place where it lies. */
 export type Found = Left & { key: string; raw: string };
 
-type Place = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+export type Place = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+
+/** Goes through everything that lies there under a name that begins like this. Where nothing can be stored, there is nothing. */
+export function each(place: () => Place, prefix: string, run: (key: string, place: Place) => void): void {
+  try {
+    const there = place();
+    const keys = Array.from({ length: there.length }, (_, index) => there.key(index) ?? "");
+    for (const key of keys) if (key.startsWith(prefix)) run(key, there);
+  } catch {
+    // Refused.
+  }
+}
 
 const PREFIX = "markdownpad:last.";
 
@@ -95,12 +106,6 @@ export class LastWords {
   }
 
   private each(run: (key: string, place: Place) => void): void {
-    try {
-      const place = this.place();
-      const keys = Array.from({ length: place.length }, (_, index) => place.key(index) ?? "");
-      for (const key of keys) if (key.startsWith(PREFIX)) run(key, place);
-    } catch {
-      // Nothing can be stored here, so there is nothing.
-    }
+    each(this.place, PREFIX, run);
   }
 }

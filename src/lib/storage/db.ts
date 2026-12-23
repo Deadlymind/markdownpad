@@ -18,6 +18,11 @@ export type StoredDoc = {
   folder?: string;
   createdAt: number;
   updatedAt: number;
+  /**
+   * When it was last changed in this design. The classic one hands it on as it has found it, so a
+   * text with an older time comes from a tab that has not seen the newest one.
+   */
+  here?: number;
 };
 
 export type StoredImage = {

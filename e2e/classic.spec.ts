@@ -151,6 +151,44 @@ test("a classic tab that was left open writes over nothing that was written here
   await isStored(here, "Dear reader,\nAnd this in the tab from before.\nthis was written in the new design.\n");
 });
 
+test("what was written here outlasts a classic tab that writes over it after this one was closed", async ({ page, context }) => {
+  await open(page, "/editor/", "classic");
+  await typed(page).fill("Dear reader,\n");
+  await isStored(page, "Dear reader,\n");
+  const here = await context.newPage();
+  await open(here, "/editor/", "new");
+  await expect(typed(here)).toHaveValue("Dear reader,\n");
+  await writeAtEnd(here, "this was written in the new design.\n");
+  await isStored(here, "Dear reader,\nthis was written in the new design.\n");
+  // Closed with the cross on its tab.
+  await Promise.all([here.waitForEvent("close"), here.close({ runBeforeUnload: true })]);
+
+  // The classic tab still has its own text, and stores that.
+  await writeAtEnd(page, "And this in the tab from before.\n");
+  await isStored(page, "Dear reader,\nAnd this in the tab from before.\n");
+
+  // On the next visit the app says so, and has the other text.
+  const back = await context.newPage();
+  await open(back, "/editor/", "new");
+  await expect(typed(back)).toHaveValue("Dear reader,\nAnd this in the tab from before.\n");
+  const message = back.getByText("This document was changed in another tab, too");
+  await expect(message).toBeVisible();
+  await back.getByRole("button", { name: "Show versions" }).click();
+  await back.locator("#drawer").getByRole("listitem").filter({ hasText: "Written in another tab" }).getByRole("button").first().click();
+  await back.getByRole("button", { name: /^Restore/ }).first().click();
+  await expect(typed(back)).toHaveValue("Dear reader,\nthis was written in the new design.\n");
+
+  // Whoever goes on in the classic design from there, and takes something out, is not told anything.
+  await isStored(back, "Dear reader,\nthis was written in the new design.\n");
+  await open(back, "/editor/", "classic");
+  await typed(back).fill("Dear reader,\n");
+  await isStored(back, "Dear reader,\n");
+  await open(back, "/editor/", "new");
+  await expect(typed(back)).toHaveValue("Dear reader,\n");
+  await back.waitForTimeout(2000);
+  await expect(message).toHaveCount(0);
+});
+
 test("whoever changes the design in the middle of a word takes it along", async ({ page, context }) => {
   await open(page, "/editor/", "classic");
   const keeps = await page.locator("script[data-keeps]").count();

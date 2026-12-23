@@ -82,6 +82,29 @@ test("keeps the last words when the database refuses everything from the moment 
   await expect.poll(async () => (await stored(page)).length).toBe(1);
 });
 
+test("the text a page closes with is a version, though the database refuses everything from that moment", async ({ page }) => {
+  await refuse(page);
+  const text = await openEditor(page);
+  const versions = () => stored(page, "markdownpad-history", "versions");
+  await text.fill("# Letter\n\nDear reader,\n");
+  await expect.poll(() => stored(page)).toEqual(["# Letter\n\nDear reader,\n"]);
+  // Long before the pause after which a version is kept.
+  expect(await versions()).not.toContain("# Letter\n\nDear reader,\n");
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.reload()).catch(() => undefined)]);
+  await expect.poll(versions).toContain("# Letter\n\nDear reader,\n");
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("markdownpad:version.")))).toEqual([]);
+  await expect(typed(page)).toHaveValue("# Letter\n\nDear reader,\n");
+  await expect(page.getByText("This document was changed in another tab, too")).toHaveCount(0);
+});
+
+test("a link to another page of the app leaves a version behind, too", async ({ page }) => {
+  await (await openEditor(page)).fill("# Letter\n\nDear reader,\n");
+  await page.getByRole("link", { name: "MarkdownPad home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".desk")).toHaveCount(0);
+  await expect.poll(() => stored(page, "markdownpad-history", "versions")).toContain("# Letter\n\nDear reader,\n");
+});
+
 test("keeps the last words of a very long text, too", async ({ page }) => {
   test.setTimeout(90_000);
   await refuse(page);
