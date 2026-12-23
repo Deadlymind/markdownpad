@@ -210,6 +210,25 @@ export class Database<Name extends string> {
     return store ? ((await wrap(store.index(index).getAll(value))) as T[]) : ([...this.kept(name).values()] as T[]).filter((item) => item[index] === value);
   }
 
+  /** Every value that this `index` has, once, without reading any item. */
+  async values<T extends Item>(name: Name, index: string & keyof T): Promise<string[]> {
+    const store = await this.store(name);
+    if (!store) return [...new Set(([...this.kept(name).values()] as T[]).map((item) => String(item[index])))];
+    return new Promise((resolve, reject) => {
+      const values: string[] = [];
+      const request = store.index(index).openKeyCursor(null, "nextunique");
+      request.onerror = () => reject(request.error ?? new Error("Database request failed"));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) resolve(values);
+        else {
+          values.push(String(cursor.key));
+          cursor.continue();
+        }
+      };
+    });
+  }
+
   async get<T extends Item>(name: Name, id: string): Promise<T | undefined> {
     const store = await this.store(name);
     return store ? ((await wrap(store.get(id))) as T | undefined) : (this.kept(name).get(id) as T | undefined);

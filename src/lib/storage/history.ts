@@ -73,6 +73,9 @@ export function writtenOver([newest]: readonly Version[], doc: Pick<Doc, "conten
 /** What a page leaves behind when it closes: the version that the database may not have taken any more. */
 const NOTE = "markdownpad:version.";
 
+/** When a document that has versions was first missed. */
+const MISSED = "markdownpad:missed";
+
 const read = (raw: string): Version | null => {
   try {
     const version = JSON.parse(raw) as Version | null;
@@ -218,6 +221,26 @@ export class HistoryStore {
       const versions = await this.list(doc);
       await this.db.delete("versions", ...versions.map(({ id }) => id));
       return versions;
+    });
+  }
+
+  /**
+   * The classic design deletes a document and knows nothing of its versions. They go once it has been missed for a day,
+   * so that they are still there for someone who takes the deletion back.
+   */
+  sweep(docs: ReadonlySet<string>, now = Date.now()): Promise<void> {
+    return this.next(async () => {
+      const place = this.place();
+      const before = JSON.parse(place.getItem(MISSED) ?? "{}") as Record<string, number>;
+      const missed: Record<string, number> = {};
+      for (const doc of await this.db.values<Version>("versions", "doc")) {
+        if (docs.has(doc)) continue;
+        const since = before[doc] ?? now;
+        if (now - since < DAY) missed[doc] = since;
+        else await this.db.delete("versions", ...(await this.list(doc)).map(({ id }) => id));
+      }
+      if (Object.keys(missed).length > 0) place.setItem(MISSED, JSON.stringify(missed));
+      else place.removeItem(MISSED);
     });
   }
 

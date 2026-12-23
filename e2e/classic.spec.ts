@@ -132,6 +132,39 @@ test("a picture that only an earlier version shows is still there after a visit 
   await expect.poll(() => page.getByRole("region", { name: "Preview" }).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
 });
 
+test("the earlier versions of a document that is deleted in the classic design go with it, once it is too late to take that back", async ({ page }) => {
+  const faults = listen(page);
+  const versions = async () => (await stored(page))["database markdownpad-history versions"] ?? "";
+  await open(page, "/editor/", "new");
+  await typed(page).fill("# Plan\n\nNobody may know this.\n");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Version kept")).toBeVisible();
+  expect(await versions()).toContain("Nobody may know this");
+  await isStored(page, "# Plan\n\nNobody may know this.\n");
+
+  await open(page, "/editor/", "classic");
+  await page.getByRole("button", { name: "Actions for Plan" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await isStored(page, "");
+
+  // The deletion can still be taken back there, so for now it is only noted.
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue("");
+  const missed = () => page.evaluate(() => localStorage.getItem("markdownpad:missed"));
+  await expect.poll(missed).not.toBeNull();
+  expect(await versions()).toContain("Nobody may know this");
+
+  // A day later.
+  await page.evaluate(() => {
+    const since = JSON.parse(localStorage.getItem("markdownpad:missed") ?? "{}") as Record<string, number>;
+    localStorage.setItem("markdownpad:missed", JSON.stringify(Object.fromEntries(Object.entries(since).map(([id, at]) => [id, at - 25 * 3_600_000]))));
+  });
+  await page.reload();
+  await expect.poll(versions).not.toContain("Nobody may know this");
+  await expect.poll(missed).toBeNull();
+  expect(faults).toEqual([]);
+});
+
 test("a classic tab that was left open writes over nothing that was written here", async ({ page, context }) => {
   await open(page, "/editor/", "classic");
   await typed(page).fill("Dear reader,\n");

@@ -145,3 +145,45 @@ describe("what a page leaves behind when it closes", () => {
     ]);
   });
 });
+
+describe("the versions of a document that the classic design has deleted", () => {
+  const items = new Map<string, string>();
+  const place = { length: 0, key: () => null, getItem: (key: string) => items.get(key) ?? null, removeItem: (key: string) => void items.delete(key), setItem: (key: string, value: string) => void items.set(key, value) };
+  const old = (id: string, doc: string, content: string): Version => ({ id, doc, at: now - 3 * DAY, title: "", content, reason: "pause" });
+  const filled = async (shelf = place) => {
+    items.clear();
+    const history = new HistoryStore(() => shelf);
+    await history.put([old("v", "a", "Gone, first"), { ...old("w", "a", "Gone, then"), name: "Good" }]);
+    await history.put([old("x", "b", "Stays")]);
+    return history;
+  };
+  const all = ["Gone, first", "Gone, then", "Stays"];
+
+  it("go when it has been missed for a day, those with a name too, and no others", async () => {
+    const history = await filled();
+    await history.sweep(new Set(["b"]), now);
+    await history.sweep(new Set(["b"]), now + DAY - 1);
+    expect(await history.contents()).toEqual(all);
+    await history.sweep(new Set(["b"]), now + DAY);
+    expect(await history.contents()).toEqual(["Stays"]);
+    await history.sweep(new Set(["b"]), now + DAY);
+    expect(items.size).toBe(0);
+  });
+
+  it("stay when it comes back, and the day begins anew if it goes once more", async () => {
+    const history = await filled();
+    await history.sweep(new Set(["b"]), now);
+    await history.sweep(new Set(["a", "b"]), now + DAY);
+    await history.sweep(new Set(["b"]), now + 2 * DAY);
+    expect(await history.contents()).toEqual(all);
+  });
+
+  it("stay where nothing can be written down", async () => {
+    const full = () => {
+      throw new Error("Full");
+    };
+    const history = await filled({ ...place, setItem: full });
+    for (const days of [0, 9]) await history.sweep(new Set(["b"]), now + days * DAY).catch(() => undefined);
+    expect(await history.contents()).toEqual(all);
+  });
+});

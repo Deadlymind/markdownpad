@@ -384,6 +384,8 @@ export async function arrive(): Promise<void> {
     address.searchParams.delete("sample");
     window.history.replaceState(window.history.state, "", address);
   }
-  const texts = store.getSnapshot().docs.map(({ content }) => content);
-  await store.images.collectGarbage(texts, () => history.contents()).catch(() => undefined);
+  const { docs, persistent } = store.getSnapshot();
+  await store.images.collectGarbage(docs.map(({ content }) => content), () => history.contents()).catch(() => undefined);
+  // Where the documents cannot be read, none of them is known to be gone.
+  if (persistent) await history.sweep(new Set(docs.map(({ id }) => id))).catch(() => undefined);
 }
