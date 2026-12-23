@@ -49,7 +49,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can I paste from Word, Google Docs or a web page?",
-    a: "Yes. Formatted text is converted to Markdown as you paste: headings, bold and italic, links, lists, tables and code. To paste as plain text instead, use Ctrl+Shift+V, or Command+Shift+V on a Mac. The settings menu can switch the conversion off for good.",
+    a: "Yes. Formatted text is converted to Markdown as you paste: headings, bold and italic, links, lists, tables, code and formulas. To paste as plain text instead, use Ctrl+Shift+V, or Command+Shift+V on a Mac. The settings menu can switch the conversion off for good.",
   },
   {
     q: "Can I open my existing Markdown files?",

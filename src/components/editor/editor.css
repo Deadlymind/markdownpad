@@ -179,6 +179,23 @@ html[dir="rtl"] :is(.turn, .desk :is(.lucide-undo-2, .lucide-redo-2)) {
     display: inline;
   }
 }
+/* The button for the other design takes its room from words and gaps, not from the title. */
+@media (min-width: 761px) and (max-width: 1700px) {
+  .desk-bar:has(.ld-design) {
+    gap: 5px;
+  }
+  .desk-bar:has(.ld-design) .title-field {
+    margin-inline: 4px 2px;
+  }
+  .desk-bar .desk-tools:has(.ld-design) .ld-lang {
+    min-width: 34px;
+    padding-inline: 4px;
+    border-color: transparent;
+  }
+  .desk-bar .desk-tools:has(.ld-design) .ld-lang span {
+    display: none;
+  }
+}
 @media (max-width: 960px) {
   .desk-button span {
     display: none;
