@@ -62,7 +62,9 @@ export class Suggestions {
     if (!offer || !block) return;
     this.offer.set(null);
     const make = block.make ?? this.other(block);
-    this.writer.run((state) => choose(state, offer.slash, make ?? ((bare) => ({ from: bare.start, to: bare.start, insert: "", selStart: bare.start, selEnd: bare.start })), make !== null && block.alone));
+    // Where there is nothing to put in, the slash still goes.
+    const nothing = ({ start }: EditorState): Edit => ({ from: start, to: start, insert: "", selStart: start, selEnd: start });
+    this.writer.run((state) => choose(state, offer.slash, (bare) => make?.(bare) ?? nothing(bare), make !== null && block.alone));
   }
 
   close(): void {

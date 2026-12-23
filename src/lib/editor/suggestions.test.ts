@@ -62,4 +62,11 @@ describe("Suggestions", () => {
     expect(asked).toEqual(["image"]);
     expect(box.drawn()).toBe("⟨⟩");
   });
+
+  it("takes the slash away also when a block finds nothing to put in", () => {
+    const { box, list } = type("text\n⟨⟩", "/toc");
+    list.onOther(() => () => null);
+    list.key("Enter");
+    expect(box.drawn()).toBe("text\n⟨⟩");
+  });
 });

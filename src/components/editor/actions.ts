@@ -31,7 +31,10 @@ export function write(command: (state: EditorState) => Edit | null): void {
 /** Puts a table of contents at the caret, or brings the one that is there up to date. */
 export function contents(state: EditorState): Edit | null {
   const headings = desk.page.headingsOf(state.value);
-  if (!headings) return null;
+  if (!headings) {
+    if (desk.page.missing.get()) toast.error("This part of the editor could not be loaded", { id: "toc", description: "Your text is safe. Check your connection, then load the editor again." });
+    return null;
+  }
   const toc = buildToc(headings);
   const there = findToc(state.value);
   if (!there) return insertBlock(state, toc);
