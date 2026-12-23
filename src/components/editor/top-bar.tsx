@@ -81,11 +81,12 @@ function MorePanel() {
   return (
     <Menu panel label={t("Menu")} tip={t("Menu")} align="end" className="icon" menuClass="settings" face={<MenuIcon size={21} aria-hidden="true" />}>
       <FindItem />
+      {/* Up here, because the menu is longer than most phones. */}
+      <DesignSwitch here="new" row className="menu-item" />
       <MenuLine />
       <SettingsForm />
       <MenuLine />
       <HelpItems />
-      <DesignSwitch here="new" row className="menu-item" />
     </Menu>
   );
 }

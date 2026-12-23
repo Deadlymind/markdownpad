@@ -145,6 +145,7 @@ test("the text can be written when the part that sets the page does not arrive",
   await expect(page.locator(".desk[data-ready]")).toBeVisible();
   await expect(page.getByText("This part of the editor could not be loaded")).toBeVisible();
   await typed(page).fill("# Written all the same\n");
+  await expect(page.locator(".status-count")).toContainText("4 words");
   await shoot(page, "markdownpad-part-missing");
   await page.unrouteAll();
   await page.getByRole("button", { name: "Load again" }).click();

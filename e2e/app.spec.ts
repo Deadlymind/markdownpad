@@ -357,6 +357,8 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await page.waitForTimeout(200);
     expect(await edges(page)).toHaveLength(1);
+    // The way to the other design is seen without scrolling.
+    await expect(page.getByRole("link", { name: "Classic design" }).filter({ visible: true })).toBeInViewport({ ratio: 1 });
     await shoot(page, "markdownpad-phone-more");
     expect(await barriers(page)).toEqual([]);
     await page.keyboard.press("Escape");
