@@ -65,6 +65,12 @@ const cases: [name: string, html: string, markdown: string][] = [
     '<p>So <span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x_1^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x12</span></span> it is</p>',
     "So $x_1^2$ it is",
   ],
+  [
+    // The browser leaves out what was typed, because nobody sees it. MathML is what remains.
+    "formulas copied from such a page",
+    '<p>So <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup><mo>−</mo><mfrac><mi>α</mi><mn>2</mn></mfrac></mrow></semantics></math></span><span class="katex-html" aria-hidden="true">x12​−2α​</span></span> and</p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math display="block"><semantics><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msqrt><mi>i</mi></msqrt></mrow></semantics></math></span><span class="katex-html" aria-hidden="true">i=1∑n​i​</span></span></span><p>end</p>',
+    "So $x_1^2-\\frac{\\alpha}{2}$ and\n\n$$\n\\sum_{i=1}^n\\sqrt{i}\n$$\n\nend",
+  ],
   ["a list from Word and nothing else", `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>${word(1, "·", "milk")}${word(1, "·", "bread")}</body></html>`, "- milk\n- bread"],
 ];
 
@@ -84,7 +90,7 @@ test("text from other programs becomes Markdown", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-const own = "# Own page\n\nA formula $a_1^2 + b$ here, *soft* and **loud**, `code`.\n\n$$\n\\frac{1}{2}\n$$\n\n- [x] done\n- [ ] open\n  - below\n\n| A | B |\n| --- | ---: |\n| 1 | 2\\|3 |\n\n```js\nconst a = 1;\n\n\nconst b = 2;\n```\n\n> Quote";
+const own = "# Own page\n\nA formula $a_1^2 + b$ here, *soft* and **loud**, `code`.\n\n$$\n\\frac12 \\text{ of it}\n$$\n\n```mermaid\ngraph LR\n  A[One] --> B[Two]\n```\n\n- [x] done\n- [ ] open\n  - below\n\n| A | B |\n| --- | ---: |\n| 1 | 2\\|3 |\n\n```js\nconst a = 1;\n\n\nconst b = 2;\n```\n\n> Quote";
 
 test("the finished page, copied and pasted, is the text it was made from", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -94,6 +100,7 @@ test("the finished page, copied and pasted, is the text it was made from", async
   await expect(side.getByRole("heading", { name: "Own page" })).toBeVisible();
   await expect(side.locator(".katex")).toHaveCount(2);
   await expect(side.locator(".hljs-keyword")).toHaveCount(2);
+  await expect(side.locator(".md-mermaid svg")).toBeVisible();
   await copyAll(page);
   await text.fill("");
   await text.focus();

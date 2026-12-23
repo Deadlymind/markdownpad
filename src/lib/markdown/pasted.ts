@@ -1,4 +1,5 @@
 import { ATTACHMENT_SCHEME } from "@/lib/storage/images";
+import { texOf } from "./mathml";
 
 /**
  * HTML from the clipboard or a file, brought into a shape that can become Markdown. Word, Google Docs and
@@ -191,10 +192,10 @@ function code(root: HTMLElement): void {
   each(root, "code", (one) => one.replaceChildren(one.textContent ?? ""));
 }
 
-/** The name of an element that holds the source of a formula, in `data-source`. */
-export const FORMULA = "tex-source";
+/** The name of an element that stands for something with a source of its own, a formula or a drawing. It is in `data-source`. */
+export const SOURCE = "typed-source";
 
-/** What the page of this app shows in its own way: its first heading, its pictures and, like many others, its formulas. */
+/** What the page of this app shows in its own way: its first heading, its pictures and, like many others, its formulas and drawings. */
 function ownWays(root: HTMLElement): void {
   const { ownerDocument: page } = root;
   each(root, "div[role='heading'][aria-level]", (line) => {
@@ -203,15 +204,22 @@ function ownWays(root: HTMLElement): void {
     line.replaceWith(heading);
   });
   each(root, "img[data-attachment]", (picture) => picture.setAttribute("src", `${ATTACHMENT_SCHEME}${picture.dataset.attachment}`));
-  // KaTeX writes every formula twice, for the eyes and for screen readers, and brings its source along.
-  each(root, ".katex", (formula) => {
-    const source = formula.querySelector("annotation[encoding='application/x-tex']")?.textContent?.trim();
-    if (!source) return;
-    const display = formula.closest(".katex-display");
-    const signs = page.createElement(FORMULA);
-    signs.dataset.source = display ? `$$\n${source}\n$$` : `$${source}$`;
+  const typed = (shown: Element, source: string) => {
+    const signs = page.createElement(SOURCE);
+    signs.dataset.source = source;
+    // An element without words would be taken for empty.
     signs.append(source);
-    (display ?? formula).replaceWith(signs);
+    shown.replaceWith(signs);
+  };
+  const formula = (shown: Element, tex: string, display: boolean) => typed(shown, display ? `$$\n${tex}\n$$` : `$${tex}$`);
+  each(root, ".md-mermaid[data-source]", (drawing) => typed(drawing, `\`\`\`mermaid\n${drawing.dataset.source?.trim()}\n\`\`\``));
+  each(root, ".md-math[data-source]", (one) => formula(one, one.dataset.source?.trim() ?? "", one.classList.contains("md-math-block")));
+  // KaTeX and MathJax write every formula twice, for the eyes and for screen readers. The second one is MathML, and may hold what was typed.
+  each(root, ".katex, mjx-container, math", (one) => {
+    const math = one.localName === "math" ? one : one.querySelector("math");
+    if (!math || !root.contains(one)) return;
+    const tex = (math.querySelector("annotation[encoding='application/x-tex']")?.textContent ?? texOf(math)).trim();
+    if (tex) formula(one.closest(".katex-display") ?? one, tex, one.closest(".katex-display") !== null || math.getAttribute("display") === "block" || one.getAttribute("display") === "true");
   });
 }
 

@@ -271,6 +271,8 @@ export const exportPaperCss = `
 export const slideCss = `
 .md-stage {
   position: relative; box-sizing: border-box; display: grid; align-content: center; width: 1280px; height: 720px;
+  /* What does not fit is missing at the end, never at the start. */
+  align-content: safe center;
   padding: 64px 104px 76px; overflow: hidden; background: var(--slide-paper, #fff);
 }
 .md-stage > .md-body { max-width: none; min-width: 0; margin: 0; font-size: calc(var(--md-size) * var(--fit, 1)); --md-size: 32px; --md-leading: 1.45; --md-gap: 0.75em; }

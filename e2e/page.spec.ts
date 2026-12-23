@@ -86,6 +86,9 @@ test("says so when a slide is too full, and only then", async ({ page }) => {
   const note = page.getByText("Not everything fits on this slide");
   await expect(slides.nth(1).locator(note)).toBeVisible();
   await expect(slides.nth(0).locator(note)).toBeHidden();
+  // What is missing is missing at the end.
+  const top = (selector: string) => slides.nth(1).locator(selector).evaluate((element) => element.getBoundingClientRect().top);
+  expect(await top(".md-h1")).toBeGreaterThan(await top(".md-stage"));
   await shoot(page, "markdownpad-slide-full");
 });
 

@@ -23,7 +23,7 @@ export type ExportOptions = {
 };
 
 // data-rendered stays: the stylesheet greys out and shrinks any formula without it.
-const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang"];
+const INTERNAL_ATTRIBUTES = ["data-line", "data-attachment", "data-lang", "data-source"];
 
 /** Sanitised, code highlighted, formulas typeset, diagrams as inline SVG, pictures inside. */
 async function finish(html: string, { theme, images, here = false }: ExportOptions, mathOutput: EnhanceOptions["mathOutput"]): Promise<string> {

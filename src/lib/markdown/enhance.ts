@@ -122,6 +122,8 @@ function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathO
   const alone = el.classList.contains("md-math-block");
   el.innerHTML = typeset(engine, tex, alone, output);
   el.dataset.rendered = "true";
+  // Copied from the page and pasted into a text, it is what was typed.
+  el.dataset.source = tex;
   const failed = el.querySelector<HTMLElement>(".katex-error[title]");
   const stray = failed ? null : el.querySelector<HTMLElement>(".katex-html .text[style*='--md-wrong']");
   if (!failed && !stray) return;
@@ -173,6 +175,7 @@ async function drawDiagram(code: string, look: PreviewTheme, dark: boolean): Pro
 function showDiagram(el: HTMLElement, code: string, diagram: Diagram) {
   el.classList.remove("md-pending");
   el.dataset.rendered = "true";
+  el.dataset.source = code;
   if ("svg" in diagram) {
     el.innerHTML = diagram.svg;
     // A picture without a name says nothing to a screen reader, so it is called by its own words.

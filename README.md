@@ -38,9 +38,13 @@ It is free, needs no account and has no server. Documents are written, kept and 
 
 It reads CommonMark and the GitHub extensions (tables, task lists, strikethrough, autolinks), footnotes, code in colour, KaTeX formulas and Mermaid diagrams. The interface speaks 20 languages, two of them from right to left, and has a light and a dark theme.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. Both open the same documents and pictures; folders, versions and settings belong to the new one. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/markdownpad/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Privacy
 
-Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices by themselves, and clearing the browser's site data deletes them, so save a ZIP file of them now and then.
+Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`, and there too the last words of a page that closes before they are stored with the document. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices by themselves, and clearing the browser's site data deletes them, so save a ZIP file of them now and then.
 
 ## How it is built
 

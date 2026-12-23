@@ -1,5 +1,5 @@
 import type TurndownService from "turndown";
-import { FORMULA, tidy } from "./pasted";
+import { SOURCE, tidy } from "./pasted";
 
 let service: Promise<TurndownService> | null = null;
 
@@ -53,7 +53,14 @@ async function make(): Promise<TurndownService> {
   // Markdown has no signs of its own for these, and takes the elements as they are.
   td.addRule("small", { filter: ["sup", "sub", "kbd", "mark"], replacement: (content, node) => `<${node.nodeName.toLowerCase()}>${content}</${node.nodeName.toLowerCase()}>` });
 
-  td.addRule("formula", { filter: (node) => node.localName === FORMULA, replacement: (_, node) => (node as HTMLElement).dataset.source ?? "" });
+  td.addRule("source", {
+    filter: (node) => node.localName === SOURCE,
+    replacement(_, node) {
+      const source = (node as HTMLElement).dataset.source ?? "";
+      // More than one line stands by itself.
+      return source.includes("\n") ? `\n\n${source}\n\n` : source;
+    },
+  });
 
   td.addRule("line", { filter: "br", replacement: (_, node) => ((node as HTMLElement).closest("td, th") ? "<br>" : "  \n") });
   td.addRule("cell", { filter: ["td", "th"], replacement: (content) => ` ${content.trim().replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|")} |` });
