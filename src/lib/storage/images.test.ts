@@ -29,8 +29,7 @@ describe("the pictures of earlier versions", () => {
   it("go when the last version has gone, a day later", async () => {
     const library = openLibrary();
     const store = new ImageStore(library);
-    const held: StoredImage = { ...picture("one", 0), createdAt: HELD };
-    await library.put("images", held);
+    await library.put("images", { ...picture("one", 0), createdAt: HELD });
     await store.collectGarbage([], () => Promise.resolve([]));
     const left = await library.get<StoredImage>("images", "one");
     expect(Math.abs((left?.createdAt ?? 0) - Date.now())).toBeLessThan(5000);

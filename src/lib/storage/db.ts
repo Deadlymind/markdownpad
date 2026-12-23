@@ -210,7 +210,7 @@ export class Database<Name extends string> {
     return store ? ((await wrap(store.get(id))) as T | undefined) : (this.kept(name).get(id) as T | undefined);
   }
 
-  async put(name: Name, ...items: readonly Item[]): Promise<void> {
+  async put<T extends Item>(name: Name, ...items: readonly T[]): Promise<void> {
     if (items.length > 0) await this.change(name, (shelf) => items.forEach((item) => shelf.put(item)));
   }
 
