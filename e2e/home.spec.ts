@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
-const line = "[role=slider][aria-label='Line between the Markdown and the page']";
+// Its name is translated, so it is found by its place.
+const line = ".rail [role=slider]";
 
 test.describe("the line on the home page", () => {
   test("comes in, and moves by keyboard and by mouse", async ({ page }) => {
