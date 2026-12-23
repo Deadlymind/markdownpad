@@ -177,7 +177,8 @@ test("a classic tab that was left open writes over nothing that was written here
 
   // The other tab does not know of it, and stores its own text.
   await writeAtEnd(page, "And this in the tab from before.\n");
-  await isStored(page, "Dear reader,\nAnd this in the tab from before.\n");
+  // The other window may have put both together already, before anybody looks.
+  await expect.poll(async () => (await documents(page)).map(({ content }) => content).join("|")).toContain("And this in the tab from before.");
   // Someone comes back to the window.
   await here.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(typed(here)).toHaveValue("Dear reader,\nAnd this in the tab from before.\nthis was written in the new design.\n");

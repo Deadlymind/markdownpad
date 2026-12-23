@@ -485,7 +485,8 @@ html:not(.dark) .when-dark {
 .site-header .icon[aria-expanded="true"] {
   background: rgb(255 255 255 / 0.16);
 }
-@media (max-width: 640px) {
+/* Four links and the word for the other design need 800 px in Spanish, Ukrainian and Japanese. */
+@media (max-width: 800px) {
   .site-header {
     gap: 8px;
     min-height: 60px;
