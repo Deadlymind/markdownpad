@@ -544,6 +544,12 @@ html[dir="rtl"] .live-typed {
   font-size: 16.5px;
   line-height: 1.5;
 }
+/* "Копировать с форматированием" stands on two lines, and neither word is torn. */
+html:not([lang="en"]) .proof .btn {
+  padding-inline: 14px;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 .proof .btn {
   justify-self: start;
   margin-top: 10px;

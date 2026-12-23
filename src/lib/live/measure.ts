@@ -48,19 +48,24 @@ export type Typewriter = Face & {
 /** The typed side's typeface. `tracking` is the letter spacing in ems. */
 export function typewriter(family: string, tracking: number): Typewriter {
   const { up, down } = reachOf(`normal 400 % ${family}`);
-  const widths = new Map<string, number>();
+  const widths = [new Map<string, number>(), new Map<string, number>()];
   return {
     drop: (1 - up - down) / 2 + up,
     width(text, size, code = false) {
-      let width = widths.get(text);
+      const known = widths[code ? 1 : 0];
+      let width = known.get(text);
       if (width === undefined) {
         const drawing = context();
         drawing.font = `400 100px ${family}`;
-        width = drawing.measureText(text).width / 100;
-        if (widths.size > 4000) widths.clear();
-        widths.set(text, width);
+        // Letters that join, such as the Arabic ones, are never set closer. The browser knows which ones it leaves alone.
+        const spaced = "letterSpacing" in drawing;
+        if (spaced) drawing.letterSpacing = `${code ? 0 : tracking * 100}px`;
+        width = drawing.measureText(text).width / 100 + (spaced || code ? 0 : tracking * text.length);
+        if (spaced) drawing.letterSpacing = "0px";
+        if (known.size > 4000) known.clear();
+        known.set(text, width);
       }
-      return size * (width + (code ? 0 : tracking * text.length));
+      return size * width;
     },
   };
 }
