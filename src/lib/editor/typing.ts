@@ -62,7 +62,8 @@ export function linkOver({ value, start, end }: EditorState, pasted: string): Ed
   return { from: start, to: end, insert, selStart: start + insert.length, selEnd: start + insert.length };
 }
 
-const FORMATTING = /<(?:a|b|strong|i|em|h[1-6]|ul|ol|li|table|img|pre|code|blockquote|del|s|strike|sup|sub|kbd|mark|hr)\b/i;
+/** Elements that mean something, and what stands for them in a list from Word and on the page of this app. */
+const FORMATTING = /<(?:a|b|strong|i|em|h[1-6]|ul|ol|li|table|img|pre|code|blockquote|del|s|strike|sup|sub|kbd|mark|hr|math)\b|\bmso-list:|\srole=["']?heading\b/i;
 
 /**
  * Whether clipboard HTML carries formatting worth converting. Plain text copied from a web page

@@ -4,7 +4,15 @@ import { along, lastBelow } from "./sync";
 describe("lastBelow", () => {
   it("finds the entry a value belongs to", () => {
     const tops = [0, 30, 60, 90];
-    expect([-5, 0, 29, 30, 75, 400].map((value) => lastBelow(tops, value))).toEqual([0, 0, 0, 1, 2, 3]);
+    expect([-5, 0, 29, 30, 75, 400].map((value) => lastBelow(tops.length, (at) => tops[at], value))).toEqual([0, 0, 0, 1, 2, 3]);
+    expect(lastBelow(0, () => Number.NaN, 5)).toBe(0);
+  });
+
+  it("asks for a few places only", () => {
+    let asked = 0;
+    const found = lastBelow(20_000, (at) => (asked++, at * 28), 28 * 12_345 + 5);
+    expect(found).toBe(12_345);
+    expect(asked).toBeLessThan(16);
   });
 });
 

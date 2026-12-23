@@ -1,14 +1,17 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, lazy, Suspense, useEffect, useRef } from "react";
 import { t } from "@/i18n";
 import { settingsStore, type SidebarTab } from "@/lib/settings";
 import { useLocale } from "@/use-locale";
 import { closeDrawer, desk, useCell, useSettings, useTight } from "./desk";
 import { Documents } from "./documents";
+import { missing } from "./missing";
 import { Outline } from "./outline";
-import { Versions } from "./versions";
+
+/** Fetched when it is looked at for the first time. */
+const Versions = lazy(() => import("./versions").then((part) => ({ default: part.Versions }), missing));
 
 const tabs: readonly { id: SidebarTab; name: string }[] = [
   { id: "documents", name: "Documents" },
@@ -87,7 +90,7 @@ function Contents({ onClose }: { onClose?: () => void }) {
         ) : null}
       </div>
       <div className="drawer-panel" id="drawer-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "documents" ? <Documents /> : tab === "outline" ? <Outline /> : <Versions />}
+        <Suspense fallback={null}>{tab === "documents" ? <Documents /> : tab === "outline" ? <Outline /> : <Versions />}</Suspense>
       </div>
     </div>
   );

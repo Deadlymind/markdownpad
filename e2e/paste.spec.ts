@@ -3,14 +3,14 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openEditor, printed } from "./desk";
 import { shoot, watch } from "./site";
 
-/** Puts HTML on the clipboard the way a program does it, and pastes it. */
-const paste = (text: Locator, html: string) =>
+/** Puts HTML on the clipboard the way a program does it, and pastes it. Tells whether the app has taken it. */
+const paste = (text: Locator, html: string): Promise<boolean> =>
   text.evaluate((area: HTMLTextAreaElement, markup) => {
     const data = new DataTransfer();
     data.setData("text/html", markup);
     data.setData("text/plain", "only plain text");
     area.focus();
-    area.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    return !area.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   }, html);
 
 /** Google Docs writes every piece of text as a span with all its looks, inside a bold element that is not bold. */
@@ -65,7 +65,7 @@ const cases: [name: string, html: string, markdown: string][] = [
     '<p>So <span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x_1^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x12</span></span> it is</p>',
     "So $x_1^2$ it is",
   ],
-  ["nothing but a word", "<p>Hello</p>", "only plain text"],
+  ["a list from Word and nothing else", `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>${word(1, "·", "milk")}${word(1, "·", "bread")}</body></html>`, "- milk\n- bread"],
 ];
 
 test("text from other programs becomes Markdown", async ({ page }) => {
@@ -73,12 +73,14 @@ test("text from other programs becomes Markdown", async ({ page }) => {
   const text = await openEditor(page);
   for (const [name, html, markdown] of cases) {
     await text.fill("");
-    await paste(text, html);
+    expect.soft(await paste(text, html), name).toBe(true);
     await expect.soft(text, name).toHaveValue(markdown);
   }
   // One step back, and the text is as it was before the paste.
   await text.press("Control+z");
   await expect(text).toHaveValue("");
+  // Words without formatting are left to the browser, which pastes them as they are.
+  expect(await paste(text, '<meta charset="utf-8"><span style="color: rgb(0, 0, 0); font-weight: 400;">Hello</span>')).toBe(false);
   expect(problems).toEqual([]);
 });
 
@@ -89,8 +91,9 @@ test("the finished page, copied and pasted, is the text it was made from", async
   const text = await openEditor(page);
   await text.fill(own);
   const side = printed(page);
+  await expect(side.getByRole("heading", { name: "Own page" })).toBeVisible();
   await expect(side.locator(".katex")).toHaveCount(2);
-  await expect(side.locator(".hljs-keyword").first()).toBeVisible();
+  await expect(side.locator(".hljs-keyword")).toHaveCount(2);
   await copyAll(page);
   await text.fill("");
   await text.focus();

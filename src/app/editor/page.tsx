@@ -1,4 +1,3 @@
-import "katex/dist/katex.min.css";
 import "@/components/editor/editor.css";
 import type { Metadata, Viewport } from "next";
 import { Workspace } from "@/components/editor/workspace";

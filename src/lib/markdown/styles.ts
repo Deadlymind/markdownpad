@@ -140,7 +140,8 @@ export const documentCss = `
 .md-body .md-front dd { margin: 0; }
 .md-body .md-math-block { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; text-align: center; }
 .md-body .md-math-block:not([data-rendered]), .md-body .md-math:not([data-rendered]) { font-family: var(--md-mono); font-size: 0.85em; color: var(--md-muted); }
-.md-body .md-math-error { color: #a3221c; font-family: var(--md-mono); font-size: 0.85em; }
+.md-body { --md-wrong: #a3221c; }
+.md-body .md-math-error { color: var(--md-wrong); font-family: var(--md-mono); font-size: 0.85em; }
 .md-body .katex { font-size: 1.1em; }
 .md-body math { font-size: 1.1em; }
 .md-body .md-mermaid { overflow-x: auto; text-align: center; transition: opacity 120ms; }
@@ -230,7 +231,7 @@ export const documentDarkCss = `
 }
 .dark .md-body:not(.md-light) .task-list-item-checkbox:checked { background-image: ${TICK.replace("%23fff", "%2316272f")}; }
 .dark .md-body:not(.md-light) .md-diagram-error { color: #ffdcd7; background: #4b1a18; }
-.dark .md-body:not(.md-light) .md-math-error { color: #ff9d94; }
+.dark .md-body:not(.md-light) { --md-wrong: #ff9d94; }
 `;
 
 /** The frame of a page that stands in a file of its own. */

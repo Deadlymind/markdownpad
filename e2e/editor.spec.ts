@@ -712,7 +712,7 @@ test("packs every document into one file, and opens it again where nothing is le
   await expect(list.getByRole("button", { name: /^Kitchen\/Sunday/ })).toBeVisible();
   await list.getByRole("button", { name: /^Album/ }).click();
   await expect(typed(page)).toHaveValue(`${album}\n`);
-  await expect(page.locator(".status-count")).toContainText("3 words");
+  await expect(page.locator(".status-count")).toContainText("1 word");
   await expect.poll(() => printed(page).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
   await shoot(page, "markdownpad-archive");
   await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();

@@ -117,7 +117,7 @@ test("says what is wrong with a formula", async ({ page }) => {
   await expect(side.getByText("Unknown command \\half")).toBeVisible();
   await expect(side.getByText("Could not typeset this formula — Something is missing at the end, such as a closing brace.")).toBeVisible();
   await expect(side.getByText("Could not typeset this formula — Check the syntax at position 6.")).toBeVisible();
-  await expect(side.locator("p .katex-error")).toHaveAttribute("title", "Unknown command \\halb");
+  await expect(side.locator("p .md-math")).toHaveAttribute("title", "Unknown command \\halb");
   await shoot(page, "markdownpad-formula-error");
   await text.fill("$$\n\\tfrac12 + 1\n$$\n");
   await expect(side.locator(".katex-display")).toBeVisible();

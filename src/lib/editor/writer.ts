@@ -52,7 +52,6 @@ export class Writer {
   private focused = false;
   private typewriter = false;
   private lit: [number, number] = [-1, -1];
-  private heights: number[] | null = null;
   private report: (text: string) => void = () => undefined;
   private frame = 0;
   private leave: (() => void)[] = [];
@@ -134,7 +133,6 @@ export class Writer {
   private settle(): void {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
-      this.heights = null;
       this.moved.set(this.moved.get() + 1);
       this.markFound();
     });
@@ -198,7 +196,7 @@ export class Writer {
     const at = offsetOfLine(this.parts.area.value, line);
     this.parts.area.setSelectionRange(at, at);
     this.look();
-    this.parts.frame.scrollTop = Math.max(0, (this.tops()[line] ?? 0) - 28);
+    this.parts.frame.scrollTop = Math.max(0, (line < this.count() ? this.places()(line) : 0) - 28);
   }
 
   // What is seen -----------------------------------------------------------------------------
@@ -373,15 +371,17 @@ export class Writer {
     if (this.typewriter) requestAnimationFrame(() => this.centre());
   }
 
-  /** Where every line begins, from the top of the frame's content. */
-  tops(): number[] {
-    if (!this.parts) return [0];
-    if (!this.heights) {
-      const { sheet, frame } = this.parts;
-      const base = frame.getBoundingClientRect().top - frame.scrollTop;
-      this.heights = Array.from(sheet.children, (row) => row.getBoundingClientRect().top - base);
-    }
-    return this.heights;
+  /** How many lines there are. */
+  count(): number {
+    return Math.max(1, this.lines.length);
+  }
+
+  /** Tells where a line begins, from the top of the frame's content. */
+  places(): (line: number) => number {
+    if (!this.parts) return () => 0;
+    const { sheet, frame } = this.parts;
+    const base = frame.getBoundingClientRect().top - frame.scrollTop;
+    return (line) => (sheet.children[line]?.getBoundingClientRect().top ?? base) - base;
   }
 
   lineHeight(): number {

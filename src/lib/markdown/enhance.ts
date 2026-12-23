@@ -43,7 +43,7 @@ const lastDiagrams = new WeakMap<HTMLElement, string[]>();
 
 // A library that could not be fetched is asked for again next time, not given up on.
 function loadKatex(): Promise<Katex> {
-  katexLoading ??= import("katex").then(
+  katexLoading ??= import("./formulas").then(
     (mod) => {
       katex = mod.default;
       return mod.default;
@@ -91,12 +91,15 @@ function formulaError(message: string): string {
   return /at end of input/i.test(message) ? `${label} — ${t("Something is missing at the end, such as a closing brace.")}` : label;
 }
 
+/** The typesetter puts a command it does not know into the formula, in this colour. */
+const WRONG = "var(--md-wrong, #a3221c)";
+
 function typeset(engine: Katex, tex: string, display: boolean, output: EnhanceOptions["mathOutput"]): string {
   const key = `${locale()}|${output}|${display ? "d" : "i"}|${tex}`;
   let html = mathCache.get(key);
   if (html === undefined) {
     try {
-      html = engine.renderToString(tex, { displayMode: display, output, throwOnError: false, strict: "ignore", trust: false, maxExpand: 1000 });
+      html = engine.renderToString(tex, { displayMode: display, output, throwOnError: false, errorColor: WRONG, strict: "ignore", trust: false, maxExpand: 1000 });
     } catch (error) {
       html = `<span class="katex-error md-math-error" title="${escapeHtml(error instanceof Error ? error.message : "")}">${escapeHtml(tex)}</span>`;
     }
@@ -119,11 +122,13 @@ function applyMath(engine: Katex, el: HTMLElement, output: EnhanceOptions["mathO
   const alone = el.classList.contains("md-math-block");
   el.innerHTML = typeset(engine, tex, alone, output);
   el.dataset.rendered = "true";
-  const error = el.querySelector<HTMLElement>(".katex-error[title]");
-  if (!error) return;
-  error.title = formulaError(error.title);
+  const failed = el.querySelector<HTMLElement>(".katex-error[title]");
+  const stray = failed ? null : el.querySelector<HTMLElement>(".katex-html .text[style*='--md-wrong']");
+  if (!failed && !stray) return;
+  const words = failed ? formulaError(failed.title) : t("Unknown command {command}", { command: stray?.textContent ?? "" });
+  (failed ?? el).title = words;
   // A formula with lines of its own has room for it. Inside a sentence it is a tip.
-  if (alone) el.prepend(problem(error.title));
+  if (alone) el.prepend(problem(words));
 }
 
 const diagramKey = (code: string, look: PreviewTheme, dark: boolean) => `${look}|${dark}|${code}`;
