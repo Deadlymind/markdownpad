@@ -157,7 +157,7 @@ export class HistoryStore {
     } catch {
       noted = false;
     }
-    void this.next(() => (noted ? this.takeUp() : this.add(version))).catch(() => undefined);
+    void this.next<unknown>(() => (noted ? this.takeUp() : this.add(version))).catch(() => undefined);
   }
 
   /** Puts what pages have left behind where it belongs. */
