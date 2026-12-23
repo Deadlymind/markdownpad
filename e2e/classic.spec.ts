@@ -222,6 +222,16 @@ test("what was written here outlasts a classic tab that writes over it after thi
   await expect(message).toHaveCount(0);
 });
 
+test("on a phone the typed side of the classic editor ends where the page begins", async ({ page }) => {
+  for (const [width, height] of [[390, 844], [360, 740], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, "/editor/", "classic");
+    const typedEnds = await typed(page).evaluate((area) => area.getBoundingClientRect().bottom);
+    const pageBegins = await page.getByRole("region", { name: "Preview" }).first().evaluate((side) => side.getBoundingClientRect().top);
+    expect(typedEnds, `${width} px wide`).toBeLessThanOrEqual(pageBegins + 1);
+  }
+});
+
 test("whoever changes the design in the middle of a word takes it along", async ({ page, context }) => {
   await open(page, "/editor/", "classic");
   const keeps = await page.locator("script[data-keeps]").count();
