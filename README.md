@@ -44,7 +44,7 @@ Two designs of this app live at the same address: the classic one, which visitor
 
 ## Privacy
 
-Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`, and there too the last words of a page that closes before they are stored with the document. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices by themselves, and clearing the browser's site data deletes them, so save a ZIP file of them now and then.
+Nothing you write, open or paste is sent anywhere. Documents, pictures and versions live in the browser's IndexedDB, settings in `localStorage`, and there too the last words of a page that closes before they are stored with the document. "Clear saved work" on the [privacy page](https://markdownpad.deadlymind.com/privacy/) removes all of it. Documents do not travel between devices by themselves, and clearing the browser's site data deletes them, so save a ZIP file of them now and then. What a camera or a program wrote into a picture, such as the place, the time and the name of the phone, is taken out before it is stored or exported, without touching a pixel.
 
 ## How it is built
 

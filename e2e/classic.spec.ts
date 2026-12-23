@@ -1,6 +1,8 @@
 // One desk for both designs: they read and write the same documents. Runs with both designs behind the real web server.
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { button, listen, open, stored } from "./both/steps";
+import { take } from "./desk";
 import { png } from "./samples";
 
 type Doc = { id: string; title: string; content: string; sample?: boolean; folder?: string };
@@ -247,4 +249,94 @@ test("whoever changes the design in the middle of a word takes it along", async 
   else [there] = await Promise.all([context.waitForEvent("page"), other.click()]);
   await expect(typed(there)).toHaveValue("# Note\n\nhalf a wo");
   await isStored(there, "# Note\n\nhalf a wo");
+});
+
+const PHONE = "Phone of Anna";
+/** A small photo as a phone makes it: 300 by 200, stored lying on its side, with a note that says so and names the phone. */
+async function photoOf(page: Page): Promise<Buffer> {
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 300;
+    canvas.height = 200;
+    const pen = canvas.getContext("2d");
+    for (let i = 0; pen && i < 60; i += 1) {
+      pen.fillStyle = `hsl(${i * 6} 60% 50%)`;
+      pen.fillRect(i * 5, 0, 5, 200);
+    }
+    return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  const name = Buffer.from(`${PHONE}\0`, "latin1");
+  const fields = [0, 0, 0, 8, 0, 2, 0x01, 0x0f, 0, 2, 0, 0, 0, name.length, 0, 0, 0, 38, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+  const note = Buffer.concat([Buffer.from("Exif\0\0MM\0*", "latin1"), Buffer.from(fields), name]);
+  const plain = Buffer.from(data, "base64");
+  return Buffer.concat([plain.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, note.length + 2]), note, plain.subarray(2)]);
+}
+/** A file and all the pictures that are packed inside it. */
+const opened = (file: Buffer): Buffer[] => [file, ...[...file.toString("latin1").matchAll(/base64,([A-Za-z0-9+/=]+)/g)].map(([, data]) => Buffer.from(data, "base64"))];
+/** The photos in a file that goes to others, as large as they are shown. None of them may name the phone. */
+async function shownIn(page: Page, file: Buffer): Promise<number[][]> {
+  const parts = opened(file);
+  expect(parts.filter((part) => part.includes(PHONE))).toHaveLength(0);
+  const photos = parts.filter((part) => part.subarray(0, 3).toString("hex") === "ffd8ff").map((part) => part.toString("base64"));
+  return page.evaluate((all) => Promise.all(all.map(async (one) => {
+    const image = new Image();
+    image.src = `data:image/jpeg;base64,${one}`;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  })), photos);
+}
+
+test("a photo leaves the name of the phone behind in both designs, also one that was stored by an earlier version", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/editor/", "classic");
+  const photo = await photoOf(page);
+  await typed(page).fill("# Porch\n\n");
+  await typed(page).focus();
+  await page.keyboard.press("Control+End");
+  await page.locator('input[type="file"][accept^="image"]').first().setInputFiles({ name: "porch.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(typed(page)).toHaveValue(/!\[porch\]\(attachment:[a-z0-9-]+\)$/);
+  const save = async (act: () => Promise<void>): Promise<Buffer> => {
+    const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+    return readFileSync(await download.path());
+  };
+  const there = (name: RegExp) => save(async () => {
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("menuitem", { name }).click();
+  });
+  expect(await shownIn(page, await there(/^Standalone HTML/))).toEqual([[200, 300]]);
+
+  // Earlier versions stored a photo as it came.
+  const swap = (data: string | null) => page.evaluate(async (bytes) => {
+    const database = await new Promise<IDBDatabase>((done, failed) => {
+      const asked = indexedDB.open("markdownpad");
+      asked.onsuccess = () => done(asked.result);
+      asked.onerror = () => failed(asked.error);
+    });
+    const images = database.transaction("images", "readwrite").objectStore("images");
+    const all = await new Promise<{ id: string; name: string; blob: Blob }[]>((done) => {
+      const asked = images.getAll();
+      asked.onsuccess = () => done(asked.result);
+    });
+    const one = all.find(({ name }) => name === "porch.jpg");
+    if (one && bytes) {
+      const put = images.put({ ...one, blob: new Blob([Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0))], { type: "image/jpeg" }) });
+      await new Promise((done) => {
+        put.onsuccess = done;
+      });
+    }
+    database.close();
+    return one ? new TextDecoder("latin1").decode(await one.blob.arrayBuffer()) : "";
+  }, data);
+  await open(page, "/privacy/", "classic");
+  expect(await swap(photo.toString("base64"))).not.toContain(PHONE);
+  expect(await swap(null)).toContain(PHONE);
+
+  await open(page, "/editor/", "classic");
+  await expect(typed(page)).toHaveValue(/^# Porch/);
+  expect(await shownIn(page, await there(/^Standalone HTML/))).toEqual([[200, 300]]);
+  expect(await shownIn(page, await there(/^Markdown file/))).toEqual([[200, 300]]);
+  await open(page, "/editor/", "new");
+  await expect(typed(page)).toHaveValue(/^# Porch/);
+  for (const kind of [/Web page/, /Slides/, /Markdown file/]) expect(await shownIn(page, await save(() => take(page, kind)))).toEqual([[200, 300]]);
+  expect(faults).toEqual([]);
 });

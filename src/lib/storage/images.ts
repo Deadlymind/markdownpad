@@ -1,3 +1,4 @@
+import { bareFile } from "./bare";
 import { type Library, newId, type StoredImage } from "./db";
 
 /** Markdown refers to locally stored images as `attachment:<id>`. */
@@ -17,7 +18,7 @@ const SAMPLE = /^sample-/;
 export const picturesIn = (text: string): string[] => [...text.matchAll(ATTACHMENT_RE)].map(([, id]) => id);
 
 /**
- * Images pasted or dropped into a document. The blobs live in IndexedDB; the preview shows
+ * Images pasted or dropped into a document, without the place and the names a camera wrote into them. The blobs live in IndexedDB; the preview shows
  * them through object URLs, and exports inline them as data URLs.
  */
 export class ImageStore {
@@ -30,7 +31,7 @@ export class ImageStore {
   }
 
   async add(blob: Blob, name: string, id: string = newId()): Promise<string> {
-    const image: StoredImage = { id, name, type: blob.type || "image/png", blob, createdAt: Date.now() };
+    const image: StoredImage = { id, name, type: blob.type || "image/png", blob: await bareFile(blob), createdAt: Date.now() };
     await this.db.put("images", image);
     return id;
   }
@@ -61,11 +62,13 @@ export class ImageStore {
     if (cached) return cached;
     const image = await this.db.get<StoredImage>("images", id);
     if (!image) return null;
+    // Pictures of earlier visits were stored as they came.
+    const file = await bareFile(image.blob);
     const url = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = () => reject(reader.error ?? new Error("Could not read the image"));
-      reader.readAsDataURL(image.blob);
+      reader.readAsDataURL(file);
     });
     this.dataUrls.set(id, url);
     return url;
