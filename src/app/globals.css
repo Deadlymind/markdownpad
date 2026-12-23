@@ -224,6 +224,12 @@
   word-break: normal;
   text-align: left;
 }
+/* On narrow screens both sides share the height. A textarea is never smaller than its padding, so with more of it this one runs over the preview. */
+@media (width < 48rem) {
+  .editor-text {
+    padding-bottom: 25vh;
+  }
+}
 textarea.editor-text {
   display: block;
   width: 100%;
