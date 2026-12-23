@@ -11,7 +11,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Logo />
+        <Logo className="max-[340px]:gap-1 max-[340px]:text-[15px]" />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {navLinks.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">

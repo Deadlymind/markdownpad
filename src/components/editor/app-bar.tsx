@@ -95,7 +95,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
   const keepOpen = (event: Event) => event.preventDefault();
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2 max-[450px]:gap-0.5 max-[450px]:px-1 max-[390px]:h-auto max-[390px]:flex-wrap max-[390px]:justify-between max-[390px]:py-1">
+    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2 max-[450px]:h-auto max-[450px]:flex-wrap max-[450px]:justify-between max-[450px]:gap-0.5 max-[450px]:px-1 max-[450px]:py-1 has-[.ld-design]:max-lg:gap-0.5 has-[.ld-design]:max-lg:px-1 max-[350px]:[&_.ld-design]:hidden!">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={sidebarOpen} onClick={onToggleSidebar}>
@@ -110,7 +110,7 @@ export function AppBar({ title, settings, sidebarOpen, onToggleSidebar, onOpenMo
       <Link href="/" aria-label="MarkdownPad home" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
         <LogoMark className="size-7" />
       </Link>
-      <div className="min-w-0 flex-1 max-[390px]:order-last max-[390px]:basis-full">
+      <div className="min-w-0 flex-1 max-[450px]:order-last max-[450px]:basis-full">
         <TitleField title={title} onRename={onRename} />
       </div>
 
